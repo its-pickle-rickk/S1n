@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Technical analysis of s1n-1.5, a modular Python post-exploitation framework with 32 CVEs, fileless injection, and cert-pinned TLS C2.">
+<meta property="og:type" content="article">
+<meta property="og:title" content="s1n-1.5 — modular Python post-exploitation framework">
+<meta property="og:description" content="32 CVEs, fileless process injection, cert-pinned TLS C2, offline crypto wallet derivation, and the seven deadly sins. Captured on a honeypot, reverse-engineered from source.">
+<meta property="og:url" content="https://its-pickle-rickk.github.io/S1n/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="s1n-1.5 — modular Python post-exploitation framework">
+<meta name="twitter:description" content="32 CVEs, fileless injection, cert-pinned TLS C2, offline crypto theft. Captured and reverse-engineered.">
+<title>s1n-1.5</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{-webkit-text-size-adjust:100%}
+body{margin:0}
+img{max-width:100%}
+[hidden]{display:none!important}
+:root{
+  --bg:#f6f4ef; --surface:#ffffff; --panel:#f0ece3; --fg:#1b1d23; --muted:#5a6069;
+  --border:#e2ded3; --line:#d7d2c6;
+  --accent:#8b2252;
+  --signal:#c04a22;
+  --ok:#277a53;
+  --code:#24272e; --cm:#8c9099; --st:#277a53; --kw:#8544ad; --hl:#c04a22; --num:#8b2252;
+  --chip:#f5ecf0; --chip-fg:#8b2252;
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --disp:"Space Grotesk",system-ui,sans-serif;
+  --body:"Inter",system-ui,-apple-system,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0d1016; --surface:#161a22; --panel:#10131a; --fg:#e7e4dc; --muted:#99a0ab;
+  --border:#262c37; --line:#2a313d;
+  --accent:#e88aaf; --signal:#ff8a5c; --ok:#79cf9f;
+  --code:#d8dbe2; --cm:#6a7280; --st:#79cf9f; --kw:#c79bf0; --hl:#ff9a6b; --num:#e88aaf;
+  --chip:#2a1a22; --chip-fg:#e88aaf;
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0d1016; --surface:#161a22; --panel:#10131a; --fg:#e7e4dc; --muted:#99a0ab;
+  --border:#262c37; --line:#2a313d;
+  --accent:#e88aaf; --signal:#ff8a5c; --ok:#79cf9f;
+  --code:#d8dbe2; --cm:#6a7280; --st:#79cf9f; --kw:#c79bf0; --hl:#ff9a6b; --num:#e88aaf;
+  --chip:#2a1a22; --chip-fg:#e88aaf;
+  color-scheme:dark;
+}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);line-height:1.6;
+  font-size:16px;-webkit-font-smoothing:antialiased;letter-spacing:-0.004em}
+.gutter{padding-left:max(18px,env(safe-area-inset-left,0px));padding-right:max(18px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:20;
+  background:var(--surface)}
+.topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:15;
+  background:color-mix(in srgb,var(--surface) 86%,transparent);backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--border)}
+.topbar .in{max-width:62rem;margin:0 auto;display:flex;align-items:center;gap:14px;height:52px}
+.mark{font-family:var(--mono);font-weight:700;font-size:15px;letter-spacing:-0.02em;display:flex;align-items:center;gap:8px}
+.mark .dot{width:8px;height:8px;border-radius:50%;background:var(--signal);box-shadow:0 0 0 3px color-mix(in srgb,var(--signal) 22%,transparent)}
+.mark b{color:var(--accent)}
+.topbar .sp{flex:1}
+.tlp{font-family:var(--mono);font-size:10.5px;font-weight:700;letter-spacing:.08em;
+  padding:3px 7px;border:1px solid var(--line);border-radius:5px;color:var(--muted)}
+.tbtn{font:inherit;font-size:13px;cursor:pointer;background:transparent;color:var(--muted);
+  border:1px solid var(--border);border-radius:7px;width:34px;height:30px;display:grid;place-items:center;padding:0}
+.tbtn:hover{color:var(--fg);border-color:var(--line)}
+.tbtn svg{width:16px;height:16px}
+main{max-width:52rem;margin:0 auto;padding-top:34px;padding-bottom:72px}
+section{margin-top:40px}
+.prose p{margin:0 0 14px;max-width:40rem}
+.eyebrow{font-family:var(--mono);font-size:11.5px;font-weight:700;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--signal);margin:0 0 14px}
+h1{font-family:var(--disp);font-weight:700;font-size:clamp(2.3rem,7vw,3.5rem);line-height:1.02;
+  letter-spacing:-0.03em;margin:0;text-wrap:balance}
+h1 .slash{color:var(--muted);font-weight:500}
+.lede{font-family:var(--disp);font-weight:500;font-size:clamp(1.12rem,2.6vw,1.4rem);line-height:1.4;
+  color:var(--fg);margin:18px 0 0;max-width:34rem;text-wrap:balance;letter-spacing:-0.01em}
+.abstract{margin-top:22px}
+.abstract p{color:var(--muted);max-width:40rem}
+.facts{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px}
+.fact{font-family:var(--mono);font-size:12px;font-weight:500;line-height:1.3;
+  background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:9px 12px;min-width:0}
+.fact b{color:var(--accent);font-weight:700}
+.fact .s{color:var(--signal);font-weight:700}
+h2{font-family:var(--disp);font-weight:600;font-size:1.6rem;letter-spacing:-0.02em;line-height:1.1;
+  margin:0 0 4px;text-wrap:balance}
+.kick{font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--accent);display:block;margin-bottom:10px}
+h3{font-family:var(--disp);font-weight:600;font-size:1.12rem;letter-spacing:-0.01em;margin:26px 0 8px}
+.rule{height:1px;background:var(--border);border:0;margin:0}
+.code{background:var(--panel);border:1px solid var(--border);border-radius:10px;overflow-x:auto;margin:16px 0}
+.code pre{margin:0;padding:15px 16px;min-width:0}
+.code code{font-family:var(--mono);font-size:13px;line-height:1.65;color:var(--code);white-space:pre;letter-spacing:0}
+.code .cap{display:flex;gap:8px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--border);
+  font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.03em;color:var(--muted);flex-wrap:wrap}
+.code .cap .tag{color:var(--accent)}
+.code .cap .sp{flex:1}
+.cm{color:var(--cm)} .st{color:var(--st)} .kw{color:var(--kw)} .hl{color:var(--hl);font-weight:700} .nm{color:var(--num)}
+code.inl{font-family:var(--mono);font-size:.88em;background:var(--panel);border:1px solid var(--border);
+  padding:1px 5px;border-radius:5px;color:var(--fg);word-break:break-word}
+.tw{overflow-x:auto;margin:16px 0;border:1px solid var(--border);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:0}
+th,td{text-align:left;padding:9px 13px;border-bottom:1px solid var(--border);vertical-align:top}
+thead th{font-family:var(--mono);font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;
+  color:var(--muted);background:var(--panel)}
+tbody tr:last-child td{border-bottom:0}
+td.m,th.m{font-family:var(--mono);font-size:12.5px;white-space:nowrap}
+td .ty{font-family:var(--mono);font-weight:700;color:var(--accent)}
+.lin td:first-child{color:var(--signal);font-family:var(--mono);font-weight:600;white-space:nowrap}
+.call{border:1px solid var(--border);border-left:3px solid var(--signal);background:var(--surface);
+  border-radius:10px;padding:14px 16px;margin:18px 0}
+.call.ok{border-left-color:var(--ok)}
+.call .h{font-family:var(--disp);font-weight:600;font-size:.98rem;margin:0 0 4px}
+.call p{margin:0;color:var(--muted);font-size:14.5px;max-width:42rem}
+.call.ok .h{color:var(--ok)}
+.cp{font:inherit;font-family:var(--mono);font-size:10.5px;font-weight:600;cursor:pointer;
+  background:transparent;border:1px solid var(--line);border-radius:5px;color:var(--muted);padding:2px 7px}
+.cp:hover{color:var(--fg)} .cp.done{color:var(--ok);border-color:var(--ok)}
+.ioc dt{font-family:var(--mono);font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--muted);margin-top:14px}
+.ioc dd{margin:3px 0 0;font-family:var(--mono);font-size:13px;word-break:break-word}
+.ioc dd .hash{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sins{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
+.sin{font-family:var(--mono);font-size:11.5px;font-weight:600;letter-spacing:.04em;
+  background:var(--chip);color:var(--chip-fg);border-radius:6px;padding:5px 10px}
+footer{margin-top:56px;border-top:1px solid var(--border);padding-top:20px;color:var(--muted);font-size:12.5px}
+footer p{margin:0 0 6px;max-width:40rem}
+footer .mono{font-family:var(--mono)}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--accent) 35%,transparent)}
+a:hover{border-bottom-color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+.load{opacity:0;transform:translateY(8px);animation:rise .6s cubic-bezier(.2,.7,.2,1) forwards}
+@media (prefers-reduced-motion:reduce){.load{animation:none;opacity:1;transform:none}}
+@keyframes rise{to{opacity:1;transform:none}}
+@media (max-width:560px){ main{padding-top:24px} h2{font-size:1.4rem} .code code{font-size:12px} }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="in gutter">
+    <span class="mark"><span class="dot"></span>s1n<b>-1.5</b></span>
+    <span class="sp"></span>
+    <span class="tlp">TLP:CLEAR</span>
+    <button class="tbtn" id="themeBtn" aria-label="Toggle light and dark theme" title="Toggle theme"></button>
+  </div>
+</header>
+
+<main class="gutter">
+
+  <div class="load">
+    <p class="eyebrow">Post-exploitation framework &middot; Malware analysis</p>
+    <h1>s1n<span class="slash">-</span>1.5</h1>
+    <p class="lede">A modular Python post-exploitation framework &mdash; RAT, self-propagating exploiter, and comprehensive secret stealer under a single encrypted control plane.</p>
+    <div class="abstract prose">
+      <p>s1n-1.5 is a full-capability Linux implant shipped as a single ~8.6&nbsp;MB PyInstaller ELF. It carries
+      <strong>32 named CVEs</strong> (including a one-month-old kernel RCE), fileless process injection via ptrace
+      and ROP chains, offline cryptocurrency wallet derivation with pure-stdlib cryptography, and a cert-pinned
+      TLS&nbsp;1.3 C2 channel with DNS/DoH fallback. It was lightly detected (~2/75 at capture), undocumented in
+      public reporting, and its command modules are codenamed after the <strong>seven deadly sins</strong>.</p>
+    </div>
+    <div class="facts">
+      <span class="fact"><b>32</b> named CVEs</span>
+      <span class="fact"><span class="s">~2/75</span> at capture</span>
+      <span class="fact"><b>6</b> modules &middot; ~80 verbs</span>
+      <span class="fact">cert-pinned TLS 1.3 &middot; X25519 + AES-GCM E2E</span>
+      <span class="fact">PyInstaller &middot; Python 3.11</span>
+      <span class="fact">fileless: ptrace &middot; ROP &middot; memfd</span>
+    </div>
+    <h3>The seven deadly sins</h3>
+    <div class="sins">
+      <span class="sin">avaritia</span>
+      <span class="sin">luxuria</span>
+      <span class="sin">invidia</span>
+      <span class="sin">superbia</span>
+      <span class="sin">gula</span>
+      <span class="sin">acedia</span>
+    </div>
+  </div>
+
+  <hr class="rule" style="margin-top:38px">
+
+  <!-- ARCHITECTURE -->
+  <section>
+    <span class="kick">01 &middot; Architecture</span>
+    <h2>Six modules, one dispatcher</h2>
+    <div class="prose">
+      <p>s1n is organized as an <code class="inl">agent</code> core that dispatches to named modules. External
+      modules can be loaded at runtime from an encrypted on-disk store. The seven-deadly-sins codenames appear in
+      the dispatch table alongside the named modules &mdash; likely composite aliases that invoke predefined
+      combinations of the steal/exploit capabilities.</p>
+    </div>
+    <div class="tw">
+      <table>
+        <thead><tr><th>Module</th><th>Role</th></tr></thead>
+        <tbody>
+          <tr><td class="m">agent</td><td>C2 beacon, ~80-verb RAT dispatch, in-memory execution, persistence, deadman</td></tr>
+          <tr><td class="m">exploits</td><td>32-CVE exploit chain (13 remote + 12 local privesc + 7 novel 2026)</td></tr>
+          <tr><td class="m">steal</td><td>Browser credentials, cloud/dev secrets, AI-assistant tokens, shell histories</td></tr>
+          <tr><td class="m">cryptokeys</td><td>Cryptocurrency wallet / keystore / seed extraction</td></tr>
+          <tr><td class="m">bip39</td><td>Mnemonic detection + 20+ API-key regex patterns + classification</td></tr>
+          <tr><td class="m">dnsframe</td><td>DNS-tunnel (TXT/base32) exfiltration transport</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- EXPLOITS -->
+  <section>
+    <span class="kick">02 &middot; Exploitation</span>
+    <h2>32 CVEs &mdash; 2011 to 2026</h2>
+    <div class="prose">
+      <p>The exploit module runs a sequential chain against discovered targets. The most significant entry is
+      <strong>CVE-2026-98432</strong> &mdash; a Linux kernel TCP use-after-free for unauthenticated remote root
+      (CVSS 9.8), published roughly one month before capture. Twelve local privilege escalation CVEs form
+      an auto-ladder, each with a version check and a weaponized runner.</p>
+    </div>
+
+    <h3>Local privilege escalation (12)</h3>
+    <div class="tw">
+      <table class="lin">
+        <thead><tr><th>CVE</th><th>Component</th><th>Weaponized?</th></tr></thead>
+        <tbody>
+          <tr><td>CVE-2021-4034</td><td>polkit pkexec (PwnKit)</td><td>gcc .so build + GCONV_PATH hijack</td></tr>
+          <tr><td>CVE-2022-0847</td><td>kernel splice (DirtyPipe)</td><td>splice(2) via ctypes, /etc/passwd overwrite</td></tr>
+          <tr><td>CVE-2021-3156</td><td>sudo heap (Baron Samedit)</td><td>sudoedit -s crash + heap corruption</td></tr>
+          <tr><td>CVE-2021-3560</td><td>polkit dbus race</td><td>dbus-send CreateUser + kill race</td></tr>
+          <tr><td>CVE-2016-5195</td><td>kernel (DirtyCow)</td><td>C PoC: madvise + /proc/self/mem race</td></tr>
+          <tr><td>CVE-2019-14287</td><td>sudo -u#-1 bypass</td><td>check + live attempt</td></tr>
+          <tr><td>CVE-2023-0386</td><td>overlay escape</td><td>userns copy-up chain</td></tr>
+          <tr><td>CVE-2023-22809</td><td>sudoedit bypass</td><td>bounded EDITOR probe</td></tr>
+          <tr><td>CVE-2024-1086</td><td>nf_tables double-free</td><td>netns reachability stage</td></tr>
+          <tr><td>CVE-2023-4911</td><td>glibc ld.so (Looney Tunables)</td><td>overflow differential</td></tr>
+          <tr><td>CVE-2021-3493</td><td>Ubuntu OverlayFS xattr</td><td>userns xattr chain</td></tr>
+          <tr><td>CVE-2024-21626</td><td>runc container escape</td><td>version + container detection</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Novel 2026 CVEs</h3>
+    <div class="call">
+      <p class="h">Operational currency</p>
+      <p>Seven CVEs from 2026, including two PHP emergency releases (Oct 2026) and a kernel TCP RCE
+      (published 2026-10-15). This is not an archived exploit kit &mdash; someone is actively maintaining it.</p>
+    </div>
+    <div class="tw">
+      <table class="lin">
+        <thead><tr><th>CVE</th><th>Handler</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td>CVE-2026-98432</td><td>tcprace</td><td>kernel TCP use-after-free &rarr; remote root (CVSS 9.8)</td></tr>
+          <tr><td>CVE-2026-109618</td><td>php2shell</td><td>PHP OOM (Oct 2026 emergency release)</td></tr>
+          <tr><td>CVE-2026-109619</td><td>php2shell</td><td>PHP UAF (Oct 2026 emergency release)</td></tr>
+          <tr><td>CVE-2026-111497</td><td>node2shell</td><td>Node.js</td></tr>
+          <tr><td>CVE-2026-42945</td><td>nginx2shell</td><td>Nginx</td></tr>
+          <tr><td>CVE-2026-31431</td><td>copyfail</td><td>PostgreSQL COPY</td></tr>
+          <tr><td>CVE-2026-64531</td><td>ovswrap</td><td>Open vSwitch</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- PROCESS INJECTION -->
+  <section>
+    <span class="kick">03 &middot; Injection</span>
+    <h2>Fileless execution &mdash; no disk, no new process</h2>
+    <div class="prose">
+      <p>Three in-memory execution primitives that go well beyond the typical Python RAT. These are techniques
+      from red-team toolkits, not commodity malware.</p>
+    </div>
+    <div class="tw">
+      <table>
+        <thead><tr><th>Primitive</th><th>Mechanism</th></tr></thead>
+        <tbody>
+          <tr><td class="m">memexec</td><td>ELF .so &rarr; <code class="inl">memfd_create</code> &rarr; <code class="inl">/proc/self/fd/N</code> &rarr; <code class="inl">dlopen</code> &rarr; call <code class="inl">entry(args)</code>. BOF semantics, 8 MB cap.</td></tr>
+          <tr><td class="m">shinject</td><td>ptrace attach &rarr; borrow syscall gadget from vdso/libc &rarr; remote mmap RWX &rarr; write shellcode &rarr; single-step until flag &rarr; restore registers. x86_64 only.</td></tr>
+          <tr><td class="m">rop</td><td>ROP-stepped remote syscalls through validated libc gadgets. No executable mapping created. Program shape: <code class="inl">{"defs":{}, "calls":[[nr, a1..a6],...]}</code> with back-references. x86_64 only.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- THEFT -->
+  <section>
+    <span class="kick">04 &middot; Theft</span>
+    <h2>Everything on the box</h2>
+    <div class="prose">
+      <p>The <code class="inl">steal</code> and <code class="inl">cryptokeys</code> modules together target browsers, wallets,
+      cloud credentials, AI tokens, messaging apps, and shell histories. The cryptocurrency module derives
+      addresses <strong>offline</strong> with pure-stdlib secp256k1, keccak256, RIPEMD-160, and BIP32 &mdash;
+      no network calls from the victim.</p>
+    </div>
+
+    <h3>Browser credential theft</h3>
+    <div class="prose">
+      <p><strong>7 Chromium-family browsers</strong> (Chrome, Chrome Beta, Chromium, Edge, Vivaldi, Opera, Brave)
+      with Safe Storage keyring decryption (PBKDF2-SHA1 + AES-CBC, <code class="inl">peanuts</code> fallback key).
+      <strong>Firefox</strong> (cookies + cert9.db + logins.json). <strong>9 Android browsers</strong> by package name.
+      <strong>10 crypto wallet extensions</strong> with Chrome extension IDs, including MetaMask vault decryption
+      (PBKDF2-SHA256 600k iterations + AES-GCM).</p>
+    </div>
+
+    <h3>Non-browser targets</h3>
+    <div class="prose">
+      <p>AWS / GCP / Azure / Kubernetes / Docker / Git credentials. SSH keys. AI-assistant tokens
+      (OpenAI, Anthropic, HuggingFace, OpenRouter). Discord / Slack / Telegram / Steam sessions. KeePass
+      databases. Shell histories (10 shells). 20+ API-key regex patterns covering every major cloud, payment,
+      and messaging service.</p>
+    </div>
+
+    <div class="call">
+      <p class="h">Offline crypto derivation</p>
+      <p>From the module&rsquo;s own docstring: &ldquo;A stealer that asks a balance API from the victim&rsquo;s
+      own machine leaves a log line, a DNS query and a timestamp on the host that was otherwise quiet. The
+      operator prices the addresses from his own egress, at his own pace.&rdquo;</p>
+    </div>
+  </section>
+
+  <!-- C2 -->
+  <section>
+    <span class="kick">05 &middot; Command &amp; control</span>
+    <h2>Cert-pinned TLS with four fallback transports</h2>
+    <div class="prose">
+      <p>The primary channel is <strong>plaintext JSON over cert-pinned TLS 1.3</strong> (lab-confirmed). The bot
+      authenticates with a PSK and pins the C2 certificate. Four transport schemes are selected by URI prefix:</p>
+    </div>
+    <div class="tw">
+      <table>
+        <thead><tr><th>Transport</th><th>Details</th></tr></thead>
+        <tbody>
+          <tr><td class="m">HTTPS :443</td><td>Primary &mdash; <code class="inl">POST /api/&lt;verb&gt;</code> to a Caddy-fronted endpoint. Blends with ordinary HTTPS.</td></tr>
+          <tr><td class="m">TLS :41443</td><td>Fallback &mdash; cert-pinned self-signed listener. Pin = <code class="inl">sha256(getpeercert(binary_form=True))</code>.</td></tr>
+          <tr><td class="m">dns://</td><td>DNS-over-TCP &mdash; JSON &rarr; base32 &rarr; 48-char labels. TXT replies with <code class="inl">{"rid","m"}</code> envelope.</td></tr>
+          <tr><td class="m">doh://</td><td>DNS-over-HTTPS via Quad9 (9.9.9.9). Browser User-Agent.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Optional E2E layer</h3>
+    <div class="prose">
+      <p>An optional bespoke end-to-end encryption layer wraps messages inside the TLS channel: ephemeral
+      <strong>X25519</strong> &rarr; <strong>HKDF-SHA256</strong> (salt <code class="inl">s1n-e2e</code>, 32 bytes)
+      &rarr; <strong>AES-256-GCM</strong> with random 12-byte nonces. It was <em>off</em> in the captured deployment
+      (<code class="inl">"e2e":null</code> in the live beacon).</p>
+    </div>
+
+    <h3>Lab-captured beacon</h3>
+    <div class="code">
+      <div class="cap"><span class="tag">json</span> decrypted hello &middot; lab detonation</div>
+<pre><code>{<span class="st">"t"</span>:<span class="st">"hello"</span>, <span class="st">"agent"</span>:<span class="st">"&lt;bot-id&gt;"</span>, <span class="st">"token"</span>:<span class="st">"&lt;PSK&gt;"</span>,
+ <span class="st">"ver"</span>:<span class="st">"s1n-1.5"</span>, <span class="st">"e2e"</span>:<span class="kw">null</span>,
+ <span class="st">"meta"</span>:{<span class="st">"host"</span>:<span class="st">"..."</span>, <span class="st">"os"</span>:<span class="st">"Linux"</span>, <span class="st">"arch"</span>:<span class="st">"x86_64"</span>,
+   <span class="st">"modules"</span>:[<span class="st">"acedia"</span>,<span class="st">"api_keys"</span>,<span class="st">"avaritia"</span>,<span class="st">"browsers"</span>,
+     <span class="st">"clip"</span>,<span class="st">"collect"</span>,<span class="st">"cryptosteal"</span>,<span class="st">"gula"</span>,
+     <span class="st">"invidia"</span>,<span class="st">"luxuria"</span>,<span class="st">"superbia"</span>, <span class="cm">...</span>]}}</code></pre>
+    </div>
+  </section>
+
+  <!-- PERSISTENCE -->
+  <section>
+    <span class="kick">06 &middot; Persistence</span>
+    <h2>Five arms and a deadman switch</h2>
+    <div class="prose">
+      <p><code class="inl">standup</code> tries all five persistence mechanisms. The deadman switch triggers on
+      TTL expiry (default 90 days), orphan timeout (30 days without a successful hello), or an explicit expiry
+      timestamp &mdash; then self-uninstalls: kills processes, strips all persistence, deletes the agent.</p>
+    </div>
+    <div class="tw">
+      <table>
+        <thead><tr><th>Arm</th><th>Mechanism</th></tr></thead>
+        <tbody>
+          <tr><td class="m">systemd</td><td>System or user unit, <code class="inl">Restart=always</code>, <code class="inl">RestartSec=20</code></td></tr>
+          <tr><td class="m">crontab</td><td><code class="inl">@reboot</code> + <code class="inl">*/5 * * * *</code> keeper script</td></tr>
+          <tr><td class="m">rc.local</td><td><code class="inl">/etc/rc.local</code> append (root)</td></tr>
+          <tr><td class="m">XDG autostart</td><td><code class="inl">~/.config/autostart/*.desktop</code>, <code class="inl">NoDisplay=true</code></td></tr>
+          <tr><td class="m">Android Magisk</td><td><code class="inl">/data/adb/service.d/*.sh</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="prose">
+      <p><strong>Ghost dormancy:</strong> the operator can park the implant silently with an encrypted knowledge
+      pack (<code class="inl">knowledge.enc</code> + <code class="inl">manifest.json</code>) and wake it later.</p>
+    </div>
+  </section>
+
+  <!-- PROPAGATION -->
+  <section>
+    <span class="kick">07 &middot; Propagation</span>
+    <h2>SSH mesh with relay</h2>
+    <div class="prose">
+      <p>SSH lateral movement operates in two modes. <strong>Direct:</strong> the new node dials the C2 itself.
+      <strong>Peer:</strong> the new node talks only to the relay (this agent&rsquo;s LAN address), which forwards to
+      the C2 &mdash; the new node needs <em>no egress</em>. This builds a mesh behind NAT/firewalled networks.</p>
+      <p>Deployment ships the agent modules in base64 chunks via SSH exec, writes a fresh
+      <code class="inl">agent.json</code>, and starts via <code class="inl">nohup python3 agent.py</code>.
+      Auth via password (<code class="inl">SSH_ASKPASS</code>), key material, or key path. Deadman provisioned at
+      deploy: defaults 90-day TTL / 30-day orphan.</p>
+    </div>
+  </section>
+
+  <!-- DETECTION -->
+  <section>
+    <span class="kick">08 &middot; Detection</span>
+    <h2>Signatures</h2>
+    <div class="prose">
+      <p>The primary C2 is pinned TLS, so the payload is usually encrypted. Network rules target the
+      <code class="inl">s1n-e2e</code> magic (when the optional E2E layer is enabled), the non-standard
+      <code class="inl">:41443</code> fallback port, and the <code class="inl">/api/</code> path.
+      YARA rules target PyInstaller-extracted modules or process memory &mdash; the outer ELF is
+      zlib-compressed and matches no identity strings on disk.</p>
+    </div>
+    <div class="code">
+      <div class="cap"><span class="tag">suricata</span> <a href="detection/s1n.rules">s1n.rules</a> <span class="sp"></span><button class="cp" data-copy="sura">copy</button></div>
+<pre><code id="sura">alert tcp any any -&gt; any any (msg:<span class="st">"s1n-1.5 E2E record magic (s1n-e2e)"</span>;
+    flow:established; content:<span class="st">"s1n-e2e"</span>; fast_pattern;
+    classtype:trojan-activity; sid:<span class="nm">9100001</span>; rev:1;)
+
+alert tcp any any -&gt; any <span class="nm">41443</span> (msg:<span class="st">"s1n-1.5 possible cert-pinned fallback C2"</span>;
+    flow:to_server,established;
+    classtype:bad-unknown; sid:<span class="nm">9100002</span>; rev:1;)</code></pre>
+    </div>
+    <div class="code">
+      <div class="cap"><span class="tag">yara</span> <a href="detection/s1n.yar">s1n.yar</a> &middot; for extracted modules / memory <span class="sp"></span><button class="cp" data-copy="yara">copy</button></div>
+<pre><code id="yara"><span class="kw">rule</span> s1n_framework {
+  <span class="kw">strings</span>:
+    $ver   = <span class="st">"s1n-1.5"</span>
+    $magic = <span class="st">"s1n-e2e"</span>
+    $sin1  = <span class="st">"avaritia"</span>    $sin2 = <span class="st">"luxuria"</span>
+    $sin3  = <span class="st">"invidia"</span>     $sin4 = <span class="st">"superbia"</span>
+    $sin5  = <span class="st">"gula"</span>        $sin6 = <span class="st">"acedia"</span>
+  <span class="kw">condition</span>:
+    ($ver <span class="kw">and</span> $magic) <span class="kw">or</span> (4 <span class="kw">of</span> ($sin*))
+}</code></pre>
+    </div>
+  </section>
+
+  <!-- IOCs -->
+  <section>
+    <span class="kick">09 &middot; Indicators</span>
+    <h2>Indicators of compromise</h2>
+    <dl class="ioc">
+      <dt>C2 / delivery</dt>
+      <dd>87.232.225.129 &mdash; loader (<code class="inl">/agent.bin</code>, <code class="inl">/agent.bin.alpine</code>) and C2 (:80, :41443)</dd>
+      <dt>Protocol markers</dt>
+      <dd><code class="inl">s1n-e2e</code> record magic &middot; <code class="inl">/api/&lt;verb&gt;</code> HTTPS POST &middot; cert-pinned :41443 &middot; DNS TXT/base32 tunneling</dd>
+      <dt>Host artifacts</dt>
+      <dd><code class="inl">~/.s1n/</code> &middot; <code class="inl">systemd-resolved-helper.desktop</code> &middot; <code class="inl">c2-un-*</code> systemd units &middot; <code class="inl">/tmp/.ss.png</code> &middot; <code class="inl">knowledge.enc</code> &middot; <code class="inl">ghost_dir</code> &middot; <code class="inl"># exported by sky c2</code></dd>
+      <dt>Cookie export</dt>
+      <dd><code class="inl"># exported by sky c2</code> header in Netscape cookies.txt</dd>
+      <dt>Sample</dt>
+      <dd><span class="hash">42a822dbb4559f954fb9627d64d8c955f50c63cf49423e1af18e4bd092d89e95 <button class="cp" data-copy="sha">copy</button></span></dd>
+    </dl>
+    <span id="sha" hidden>42a822dbb4559f954fb9627d64d8c955f50c63cf49423e1af18e4bd092d89e95</span>
+  </section>
+
+  <footer>
+    <p class="mono">s1n-1.5 &middot; modular Python post-exploitation framework &middot; TLP:CLEAR</p>
+    <p>Captured on our own sensor via Docker-API exec delivery. Analysis combines static extraction
+    (PyInstaller-extracted bytecode, disassembly, strings) and controlled lab detonation (isolated VM,
+    no uplink). No malware binaries are distributed in this repository. Full writeup in
+    <a href="https://github.com/its-pickle-rickk/S1n">README.md</a>.</p>
+    <p><a href="https://github.com/its-pickle-rickk/S1n">GitHub</a> &middot;
+    <a href="https://github.com/its-pickle-rickk/Heyiwei">Heyiwei / LTM2</a> &middot;
+    MIT License</p>
+  </footer>
+
+</main>
+
+<script>
+(function(){
+  var sun='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/></svg>';
+  var moon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+  var btn=document.getElementById('themeBtn');
+  function cur(){var a=document.documentElement.getAttribute('data-theme');if(a)return a;
+    return (window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';}
+  function paint(){btn.innerHTML=cur()==='dark'?sun:moon;}
+  try{var s=localStorage.getItem('s1n-theme');if(s)document.documentElement.setAttribute('data-theme',s);}catch(e){}
+  paint();
+  btn.addEventListener('click',function(){
+    var next=cur()==='dark'?'light':'dark';
+    document.documentElement.setAttribute('data-theme',next);
+    try{localStorage.setItem('s1n-theme',next);}catch(e){}
+    paint();
+  });
+  document.querySelectorAll('.cp').forEach(function(b){
+    b.addEventListener('click',function(){
+      var el=document.getElementById(b.getAttribute('data-copy'));
+      var txt=el?(el.textContent||'').trim():'';
+      function done(){b.classList.add('done');var o=b.textContent;b.textContent='copied';
+        setTimeout(function(){b.classList.remove('done');b.textContent=o;},1400);}
+      if(navigator.clipboard&&navigator.clipboard.writeText){
+        navigator.clipboard.writeText(txt).then(done,function(){sel(el);});
+      }else{sel(el);}
+      function sel(n){try{var r=document.createRange();r.selectNodeContents(n);
+        var s=window.getSelection();s.removeAllRanges();s.addRange(r);}catch(e){}}
+    });
+  });
+})();
+</script>
+</body>
+</html>
