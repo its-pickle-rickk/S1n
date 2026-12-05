@@ -1,17 +1,31 @@
 /*
     s1n-1.5 — modular Python/PyInstaller post-exploitation framework
-    Phoenix A honeypot project, 2026-11-16
+    Phoenix A honeypot project, 2026-11-16 (revision 2, 2026-12-05)
     Sample SHA-256: 42a822dbb4559f954fb9627d64d8c955f50c63cf49423e1af18e4bd092d89e95
 
-    IMPORTANT TARGETING (validated against the real sample):
-      The PyInstaller CArchive is zlib-COMPRESSED, so NONE of the s1n identity strings
-      appear in the packed on-disk ELF (confirmed: 0 matches on sample.bin). Scanning the
-      packed binary with these strings will NOT match.
-      -> Run s1n_framework against: PyInstaller-EXTRACTED modules (.pyc / pyi-archive_viewer
-         output), process MEMORY of a running sample, or any uncompressed variant.
-      -> To catch the packed file on disk, detect the PyInstaller container generically
-         (s1n_pyinstaller_container below is a weak TRIAGE helper only) and then unpack +
-         rescan, or match the known file hash.
+    TARGETING:
+      The PyInstaller CArchive is zlib-compressed, so none of the s1n identity strings
+      appear in the packed on-disk ELF (confirmed on the sample: 0 matches). Scanning the
+      packed binary with s1n_framework will NOT match.
+      -> Run s1n_framework against PyInstaller-extracted modules (.pyc), process memory
+         of a running sample, or plain-Python copies installed by the propagate command.
+      -> To catch the packed file on disk, match the file hash, or flag PyInstaller ELFs
+         generically (s1n_pyinstaller_container, weak triage only), unpack and rescan.
+
+    REVISION 2 CHANGES:
+      - The seven "deadly sins" command names no longer match on their own. "ira" and
+        "gula" are dropped (they occur as substrings of ordinary words), and the other
+        five must be accompanied by another s1n string. Before this, any text listing the
+        sins in Latin could match.
+      - The bare string "s1ngularity" is dropped. It is also the name of an unrelated
+        2025 supply-chain incident and matched artifacts from it.
+      - "s1n-e2e" is a key-derivation constant, not a network marker. It is still a good
+        string for memory and extracted modules.
+      The ($ver and $kdf) and ($kdf and E2E_*) branches are unchanged from the version
+      validated against the extracted sample. The new combinations have not been re-run
+      against it.
+
+    These rules will also match this repository's own report text and rule files.
 */
 
 rule s1n_framework
@@ -19,48 +33,47 @@ rule s1n_framework
     meta:
         description = "s1n-1.5 post-ex framework (extracted modules / memory, NOT packed ELF)"
         author      = "Phoenix A honeypot project"
-        date        = "2026-11-16"
+        date        = "2026-12-05"
         sha256      = "42a822dbb4559f954fb9627d64d8c955f50c63cf49423e1af18e4bd092d89e95"
-        target      = "extracted .pyc / process memory"
+        target      = "extracted .pyc / process memory / plain-Python install"
         tlp         = "CLEAR"
 
     strings:
         $ver      = "s1n-1.5" ascii
-        $magic    = "s1n-e2e" ascii
+        $kdf      = "s1n-e2e" ascii
         $e2e_priv = "E2E_PRIV" ascii
         $e2e_pub  = "E2E_PUB" ascii
 
-        // deadly-sins module codenames (all 7)
+        // self-identifying strings, specific enough to stand alone
+        $attr1 = "exported by sky c2" ascii nocase
+        $attr2 = "pwned by s1ngularity" ascii nocase
+
+        // deadly-sins command names (the five long ones; never sufficient alone)
         $sin1 = "avaritia" ascii
         $sin2 = "luxuria" ascii
         $sin3 = "invidia" ascii
         $sin4 = "superbia" ascii
-        $sin5 = "gula" ascii
-        $sin6 = "acedia" ascii
-        $sin7 = "ira" ascii
+        $sin5 = "acedia" ascii
 
-        // attribution strings
-        $attr1 = "exported by sky c2" ascii nocase
-        $attr2 = "pwned by s1ngularity" ascii nocase
-        $attr3 = "s1ngularity" ascii
-        $attr4 = "c2bof" ascii
-        $attr5 = "__c2py__" ascii
+        // in-memory artifact names
+        $art1 = "c2bof" ascii
+        $art2 = "__c2py__" ascii
 
-        // module / capability names
+        // command / file names
         $m1 = "cryptosteal" ascii
-        $m2 = "memscraper" ascii
+        $m2 = "memscrape" ascii
         $m3 = "shinject" ascii
         $m4 = "knowledge.enc" ascii
-        $m5 = "ghost_dir" ascii
+        $m5 = "ghost_pull" ascii
         $m6 = "systemd-resolved-helper" ascii
 
     condition:
-        // no file-format gate: match pyc, memory, or uncompressed forms
-        ( $ver and $magic ) or
-        ( $magic and ($e2e_priv or $e2e_pub) ) or
-        ( 4 of ($sin*) ) or
-        ( any of ($attr*) and any of ($sin*) ) or
-        ( $magic and 2 of ($m*) )
+        // no file-format gate: match pyc, memory, or plain-Python forms
+        any of ($attr*) or
+        ( $ver and $kdf ) or
+        ( $kdf and ($e2e_priv or $e2e_pub) ) or
+        ( $kdf and 2 of ($m*) ) or
+        ( 4 of ($sin*) and ( $ver or $kdf or any of ($art*) or 2 of ($m*) ) )
 }
 
 rule s1n_pyinstaller_container

@@ -1,41 +1,43 @@
 # Suricata rules — s1n-1.5 C2
-# Phoenix A honeypot project, 2026-11-16 (updated 2026-12-05)
-# NOTE: the primary C2 is pinned TLS (HTTPS POST /api/<verb> on :443, fallback :41443),
-# so the application payload is usually encrypted. These rules target the cases where the
-# s1n-e2e layer is observable (peer:// transport, plaintext/MITM path), or the TLS handshake itself.
-# Validate + tune (sids are in a local range) before production.
+# Phoenix A honeypot project, 2026-11-16 (revision 2, 2026-12-05)
+#
+# The only channel we observed and lab-tested is JSON over certificate-pinned TLS,
+# port 41443 by convention, with no SNI. The payload is encrypted, so these rules
+# work from the TLS handshake. The JA3 hash was captured in the lab from the glibc
+# x86_64 build (42a822db) on Ubuntu 24.04. The Alpine/musl build bundles a different
+# OpenSSL and may differ, and OpenSSL configuration on the victim can change the offer.
+# The HTTPS transport (from code, not observed) sends SNI when its endpoint is a
+# hostname, so its fingerprint differs in that case.
+#
+# The JA3 rules need ja3 fingerprinting enabled in suricata.yaml.
+# Validate and tune before production; sids are in a local range.
+#
+# WITHDRAWN in revision 2: sid 9100001 matched content "s1n-e2e" on the wire. That
+# string is only a key-derivation constant inside the implant and is never sent,
+# so the rule could not fire. Remove it if you deployed the earlier file.
 
-# 1) s1n E2E record magic in any TCP stream (strongest single indicator)
-alert tcp any any -> any any (msg:"s1n-1.5 E2E record magic (s1n-e2e)"; \
-    flow:established; content:"s1n-e2e"; fast_pattern; \
-    classtype:trojan-activity; reference:url,github.com/its-pickle-rickk/S1n; \
-    sid:9100001; rev:1;)
-
-# 2) Cert-pinned fallback C2 listener port — triage only (fires on any TLS to :41443)
-alert tcp any any -> any 41443 (msg:"s1n-1.5 possible cert-pinned fallback C2 (:41443)"; \
-    flow:to_server,established; content:"|16 03|"; depth:2; \
-    classtype:bad-unknown; reference:url,github.com/its-pickle-rickk/S1n; \
-    threshold:type limit, track by_src, seconds 300, count 1; \
-    sid:9100002; rev:2;)
-
-# 3) JA3 + :41443 — high-confidence match for the cert-pinned fallback path.
-#    Captured from the glibc x86_64 build (42a822db); the Alpine/musl build may differ.
-#    This fingerprint covers the :41443 path only (wrap_socket without server_hostname, so no SNI).
-#    The :443 primary path uses the system CA store with server_hostname set (sends SNI),
-#    so its JA3/JA4 will differ. Requires ja3 fingerprinting enabled in suricata.yaml.
-alert tls any any -> any 41443 (msg:"s1n-1.5 cert-pinned fallback JA3 + :41443"; \
+# 1) JA3 + :41443 — the highest-confidence network match we can offer.
+alert tls any any -> any 41443 (msg:"s1n-1.5 pinned-TLS C2 JA3 + :41443"; \
     ja3.hash; content:"c12b4ccd5320bbb380ca1a9df90f771d"; \
     classtype:trojan-activity; reference:url,github.com/its-pickle-rickk/S1n; \
     threshold:type limit, track by_src, seconds 300, count 1; \
-    sid:9100003; rev:2;)
+    sid:9100003; rev:3;)
 
-# 4) JA3 alone on any port — triage only. This hash is from the PyInstaller-bundled
-#    OpenSSL runtime (offers TLS 1.0–1.3 with full default ciphers, unlike stock CPython
-#    3.11 which restricts to TLS 1.2+; the build was compiled with --with-ssl-default-suites=openssl,
-#    typical of Fedora/RHEL-family). Not unique to s1n. Pair with no-SNI + a persistent
-#    connection with ~2s heartbeats for higher confidence.
+# 2) JA3 alone on any port — triage only. The fingerprint comes from a Python build
+#    that keeps OpenSSL's default cipher list and protocol range (TLS 1.0-1.3), which
+#    stock CPython 3.11 does not. It is not unique to s1n: any program on the same kind
+#    of build will match. Pair with no SNI and a long-lived connection with periodic
+#    heartbeats. The heartbeat interval is set by the operator's config.
 alert tls any any -> any any (msg:"s1n-1.5 possible TLS ClientHello (JA3, triage)"; \
     ja3.hash; content:"c12b4ccd5320bbb380ca1a9df90f771d"; \
     classtype:bad-unknown; reference:url,github.com/its-pickle-rickk/S1n; \
     threshold:type limit, track by_src, seconds 300, count 1; \
-    sid:9100004; rev:1;)
+    sid:9100004; rev:2;)
+
+# 3) Any TLS to :41443 — triage only. The port is the author's convention, not a
+#    protocol requirement, and other software may use it.
+alert tcp any any -> any 41443 (msg:"s1n-1.5 possible pinned-TLS C2 port (:41443, triage)"; \
+    flow:to_server,established; content:"|16 03|"; depth:2; \
+    classtype:bad-unknown; reference:url,github.com/its-pickle-rickk/S1n; \
+    threshold:type limit, track by_src, seconds 300, count 1; \
+    sid:9100002; rev:3;)

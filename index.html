@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Technical analysis of s1n-1.5, a modular Python post-exploitation framework with 34 CVEs, fileless injection, and cert-pinned TLS C2.">
+<meta name="description" content="Technical analysis of s1n-1.5, a modular Python post-exploitation framework captured on a honeypot: 34 CVEs referenced, in-memory execution, and a cert-pinned TLS C2.">
 <meta property="og:type" content="article">
 <meta property="og:title" content="s1n-1.5 — modular Python post-exploitation framework">
-<meta property="og:description" content="34 CVEs, fileless process injection, cert-pinned TLS C2, offline crypto wallet derivation, and the deadly sins. Captured on a honeypot, reverse-engineered from extracted strings and disassembly.">
+<meta property="og:description" content="34 CVEs referenced, in-memory execution, cert-pinned TLS C2, offline wallet address derivation, and commands named after the deadly sins. Captured on a honeypot and analysed from extracted bytecode and lab runs.">
 <meta property="og:url" content="https://its-pickle-rickk.github.io/S1n/">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="s1n-1.5 — modular Python post-exploitation framework">
-<meta name="twitter:description" content="34 CVEs, fileless injection, cert-pinned TLS C2, offline crypto theft. Captured and reverse-engineered.">
-<title>s1n-1.5</title>
+<meta name="twitter:description" content="34 CVEs referenced, in-memory execution, cert-pinned TLS C2, offline wallet address derivation. Captured on a honeypot.">
+<title>s1n-1.5 — malware analysis</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap">
@@ -137,6 +137,32 @@ a:hover{border-bottom-color:var(--accent)}
 @media (prefers-reduced-motion:reduce){.load{animation:none;opacity:1;transform:none}}
 @keyframes rise{to{opacity:1;transform:none}}
 @media (max-width:560px){ main{padding-top:24px} h2{font-size:1.4rem} .code code{font-size:12px} }
+.byline{font-family:var(--mono);font-size:11.5px;color:var(--muted);margin:14px 0 0;letter-spacing:.01em}
+.note{font-size:13.5px;color:var(--muted);max-width:40rem;margin:10px 0 0}
+.sin i{font-style:normal;font-weight:500;opacity:.75}
+.sin.off{background:transparent;border:1px dashed var(--line);color:var(--muted)}
+.ev{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+  border:1px solid var(--line);border-radius:4px;padding:1px 5px;white-space:nowrap;color:var(--muted);vertical-align:1px}
+.ev.s{color:var(--signal);border-color:color-mix(in srgb,var(--signal) 45%,transparent)}
+.ev.l{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 45%,transparent)}
+.ev.c{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+.lv{font-family:var(--mono);font-size:11px;font-weight:700;border-radius:4px;padding:2px 7px;white-space:nowrap;
+  background:var(--panel);border:1px solid var(--border);color:var(--muted)}
+.lv.x{color:var(--signal);border-color:color-mix(in srgb,var(--signal) 45%,transparent)}
+.lv.p{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+.lv.u{border-style:dashed}
+ul.list,ul.legend{margin:10px 0 16px;padding-left:1.15rem;max-width:42rem}
+ul.list li{margin:0 0 8px}
+ul.legend{list-style:none;padding-left:0;font-size:14px;color:var(--muted)}
+ul.legend li{margin:0 0 7px}
+ul.legend .lv{display:inline-block;min-width:4.6rem;text-align:center;margin-right:8px}
+.ioc dd.sub{font-size:12.5px;color:var(--muted);font-family:var(--body)}
+.ioc.fp{margin:0 0 6px}
+.ioc.fp dt{margin-top:8px}
+td:last-child .ev{display:inline-block;margin:0 2px 2px 0}
+.lin td:last-child{white-space:nowrap}
+.lin td:nth-child(2){min-width:11rem}
+section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
 </style>
 </head>
 <body>
@@ -154,164 +180,211 @@ a:hover{border-bottom-color:var(--accent)}
   <div class="load">
     <p class="eyebrow">Post-exploitation framework &middot; Malware analysis</p>
     <h1>s1n<span class="slash">-</span>1.5</h1>
-    <p class="lede">A modular Python post-exploitation framework &mdash; RAT, self-propagating exploiter, and comprehensive secret stealer under a single encrypted control plane.</p>
+    <p class="lede">A modular Python post-exploitation framework: a remote-access agent, an exploit toolkit and a broad secret stealer behind one operator-driven control channel.</p>
+    <p class="byline">Phoenix A honeypot project &middot; captured 2026-11-07 &middot; published 2026-12-05 &middot; revision 2 (2026-12-05)</p>
     <div class="abstract prose">
-      <p>s1n-1.5 is a full-capability Linux implant shipped as a single ~8.6&nbsp;MB PyInstaller ELF. It carries
-      <strong>34 named CVEs</strong> (including a three-week-old kernel TCP race), fileless process injection via ptrace
-      and ROP chains, offline cryptocurrency wallet derivation with pure-stdlib cryptography, and a cert-pinned
-      TLS C2 channel (TLS&nbsp;1.3 negotiated; client offers 1.0&ndash;1.3) with DNS/DoH fallback. It was lightly detected (~2/75 on VirusTotal at capture,
-      2026-11-07), undocumented in
-      public reporting (as of 2026-12-05), and its command modules are codenamed after the <strong>deadly sins</strong>
-      (all seven of the classical set).</p>
+      <p>s1n-1.5 is a Linux implant shipped as a single 9.1&nbsp;MB PyInstaller ELF. Its code references
+      <strong>34 CVEs</strong>, from a 2011 backdoor to three disclosed in October 2026, the newest fixed upstream
+      17 days before we captured it. The handlers behind those CVEs range from version checks to working exploits.
+      It also carries in-memory execution through ptrace and memfd, offline cryptocurrency address derivation in
+      pure Python, and a certificate-pinned TLS control channel with HTTPS, DNS and DoH alternatives.</p>
+      <p>About 2 of 75 engines on VirusTotal detected it at capture, and we found no public reporting on it as of
+      2026-12-05. Seven of its 92 commands are named after the <strong>deadly sins</strong>: five are aliases for
+      ordinary handlers and two have no handler in this build.</p>
     </div>
     <div class="facts">
-      <span class="fact"><b>34</b> named CVEs</span>
+      <span class="fact"><b>34</b> CVEs referenced</span>
       <span class="fact"><span class="s">~2/75</span> VT at capture</span>
-      <span class="fact"><b>6</b> modules &middot; 92 verbs</span>
-      <span class="fact">cert-pinned TLS &middot; X25519 + AES-GCM E2E</span>
+      <span class="fact"><b>6</b> modules &middot; <b>92</b> commands</span>
+      <span class="fact">pinned TLS on :41443</span>
       <span class="fact">PyInstaller &middot; Python 3.11</span>
-      <span class="fact">fileless: ptrace &middot; ROP &middot; memfd</span>
+      <span class="fact">in-memory: ptrace &middot; ROP &middot; memfd</span>
     </div>
     <h3>The deadly sins</h3>
     <div class="sins">
-      <span class="sin">avaritia</span>
-      <span class="sin">luxuria</span>
-      <span class="sin">invidia</span>
-      <span class="sin">superbia</span>
-      <span class="sin">gula</span>
-      <span class="sin">acedia</span>
-      <span class="sin">ira</span>
+      <span class="sin">avaritia <i>&rarr; wallets</i></span>
+      <span class="sin">luxuria <i>&rarr; sessions</i></span>
+      <span class="sin">invidia <i>&rarr; sprawl</i></span>
+      <span class="sin">superbia <i>&rarr; privesc</i></span>
+      <span class="sin">gula <i>&rarr; collect</i></span>
+      <span class="sin off">acedia <i>&middot; no handler</i></span>
+      <span class="sin off">ira <i>&middot; no handler</i></span>
     </div>
+    <p class="note">Greed takes wallets, lust takes sessions, pride escalates privilege, gluttony collects everything.
+    Sloth and wrath are advertised in the beacon but nothing is wired to them in this build.</p>
   </div>
 
   <hr class="rule" style="margin-top:38px">
 
+  <!-- CAPTURE -->
+  <section>
+    <span class="kick">00 &middot; Capture</span>
+    <h2>What we saw</h2>
+    <div class="prose">
+      <p>On 2026-11-07 an attacker reached the exposed Docker API decoy on our sensor and used a container exec
+      to fetch and start the implant. The loader at <code class="inl">87.232.225.129:80</code> offered two builds:
+      <code class="inl">/agent.bin</code> (glibc) and <code class="inl">/agent.bin.alpine</code> (musl). The binary
+      was started as <code class="inl">./z 87.232.225.129:41443</code>.</p>
+      <p>That launch argument is how we know the C2 address. The implant reads its endpoints, pre-shared key and
+      certificate pin from a config file we did not capture, but an endpoint given on the command line overrides
+      the file, and a bare <code class="inl">host:port</code> selects the pinned-TLS transport. We made no contact
+      with the C2, and it was unreachable by 2026-11-16.</p>
+    </div>
+    <div class="call ok">
+      <p class="h">How to read this report</p>
+      <p>Each claim rests on one of three kinds of evidence, and we say which.
+      <span class="ev s">sensor</span> means seen on the honeypot.
+      <span class="ev l">lab</span> means confirmed by running the sample in an isolated VM against our own
+      listener. <span class="ev c">code</span> means read from the extracted bytecode and its strings, including
+      the author&rsquo;s own comments, and not exercised by us.</p>
+    </div>
+  </section>
+
   <!-- ARCHITECTURE -->
   <section>
     <span class="kick">01 &middot; Architecture</span>
-    <h2>Six modules, 92 verbs</h2>
+    <h2>Six modules, 92 commands</h2>
     <div class="prose">
-      <p>s1n is organized as an <code class="inl">agent</code> core that dispatches to named modules. External
-      modules can be loaded at runtime from an encrypted on-disk store. The deadly-sins codenames appear in
-      the dispatch table alongside the named modules &mdash; their function could not be determined from
-      static analysis.</p>
+      <p>s1n is an <code class="inl">agent</code> core plus five supporting Python modules. The agent advertises
+      92 command names in its beacon and dispatches operator tasks to them; further modules can be loaded at
+      runtime. <span class="ev l">lab</span> <span class="ev c">code</span></p>
     </div>
     <div class="tw">
       <table>
         <thead><tr><th>Module</th><th>Role</th></tr></thead>
         <tbody>
-          <tr><td class="m">agent</td><td>C2 beacon, 92-verb RAT dispatch, in-memory execution, persistence, deadman</td></tr>
-          <tr><td class="m">exploits</td><td>34-CVE exploit chain (10 remote + 14 local privesc + 10 novel 2026 incl. 3 kernel LPE)</td></tr>
-          <tr><td class="m">steal</td><td>Browser credentials, cloud/dev secrets, AI-assistant tokens, shell histories</td></tr>
-          <tr><td class="m">cryptokeys</td><td>Cryptocurrency wallet / keystore / seed extraction</td></tr>
-          <tr><td class="m">bip39</td><td>Mnemonic detection + 24 API-key regex patterns + classification</td></tr>
-          <tr><td class="m">dnsframe</td><td>DNS-tunnel (TXT/base32) exfiltration transport</td></tr>
+          <tr><td class="m">agent</td><td>C2 beacon, command dispatch, in-memory execution, persistence, deadman</td></tr>
+          <tr><td class="m">exploits</td><td>Checks, probes and exploits referencing 34 CVEs (14 older local, 10 remote, 10 from 2026)</td></tr>
+          <tr><td class="m">steal</td><td>Browser credentials, cloud and developer secrets, AI-assistant tokens, shell histories</td></tr>
+          <tr><td class="m">cryptokeys</td><td>Cryptocurrency wallet, keystore and seed handling; offline address derivation</td></tr>
+          <tr><td class="m">bip39</td><td>Mnemonic detection, 24 API-key patterns, classification of hits</td></tr>
+          <tr><td class="m">dnsframe</td><td>Framing for the DNS transport (TXT / base32)</td></tr>
         </tbody>
       </table>
+    </div>
+    <div class="prose">
+      <p>Not every advertised command is real. Three names (<code class="inl">acedia</code>,
+      <code class="inl">ira</code>, <code class="inl">plague</code>) have no handler in the dispatch table we
+      recovered, and several others are aliases. For a number of commands, including
+      <code class="inl">clipper</code>, <code class="inl">memscrape</code>, <code class="inl">ocr</code>,
+      <code class="inl">shadow</code>, <code class="inl">watch</code> and <code class="inl">hijack</code>, we
+      recovered a handler but no description, so we do not characterise them here. <span class="ev c">code</span></p>
     </div>
   </section>
 
   <!-- EXPLOITS -->
   <section>
     <span class="kick">02 &middot; Exploitation</span>
-    <h2>34 CVEs &mdash; 2011 to 2026</h2>
+    <h2>34 CVEs, 2011 to 2026</h2>
     <div class="prose">
-      <p>The exploit module runs a sequential chain against discovered targets. The most significant entry is
-      <strong>CVE-2026-98432</strong> &mdash; a Linux kernel TCP use-after-free (kernel CNA CVSS 9.8),
-      published 2026-10-15, roughly three weeks before capture. Twelve pre-2026 local privilege escalation
-      CVEs form an auto-ladder, each with a version check; five with weaponized runners. Three additional
-      2026 kernel LPEs (Copy Fail, pedit COW, OVSwrap) appear in the novel&nbsp;2026 section.</p>
+      <p>All 34 identifiers appear as literal strings in the sample. What sits behind each one varies, so every
+      row below carries a level:</p>
+    </div>
+    <ul class="legend">
+      <li><span class="lv x">Exploit</span> the handler attempts exploitation and reports proof of code execution</li>
+      <li><span class="lv p">Probe</span> the handler actively tests the target; any follow-on exploitation is a separate or unfinished step</li>
+      <li><span class="lv c">Check</span> a version or state check, sometimes with a separate exploit mode</li>
+    </ul>
+    <div class="prose">
+      <p>Levels are read from handler names and the author&rsquo;s own status strings. We did not run any exploit
+      handler, so they describe what the code claims, not what we saw work. <span class="ev c">code</span></p>
     </div>
 
-    <h3>Local privilege escalation (12)</h3>
-    <div class="tw">
-      <table class="lin">
-        <thead><tr><th>CVE</th><th>Component</th><th>Weaponized?</th></tr></thead>
-        <tbody>
-          <tr><td>CVE-2021-4034</td><td>polkit pkexec (PwnKit)</td><td>gcc .so build + GCONV_PATH hijack</td></tr>
-          <tr><td>CVE-2022-0847</td><td>kernel splice (DirtyPipe)</td><td>splice(2) via ctypes, /etc/passwd overwrite</td></tr>
-          <tr><td>CVE-2021-3156</td><td>sudo heap (Baron Samedit)</td><td>sudoedit -s crash + heap corruption</td></tr>
-          <tr><td>CVE-2021-3560</td><td>polkit dbus race</td><td>dbus-send CreateUser + kill race</td></tr>
-          <tr><td>CVE-2016-5195</td><td>kernel (DirtyCow)</td><td>C PoC: madvise + /proc/self/mem race</td></tr>
-          <tr><td>CVE-2019-14287</td><td>sudo -u#-1 bypass</td><td>check + live attempt</td></tr>
-          <tr><td>CVE-2023-0386</td><td>overlay escape</td><td>userns copy-up chain</td></tr>
-          <tr><td>CVE-2023-22809</td><td>sudoedit bypass</td><td>bounded EDITOR probe</td></tr>
-          <tr><td>CVE-2024-1086</td><td>nf_tables double-free</td><td>netns reachability stage</td></tr>
-          <tr><td>CVE-2023-4911</td><td>glibc ld.so (Looney Tunables)</td><td>overflow differential</td></tr>
-          <tr><td>CVE-2021-3493</td><td>Ubuntu OverlayFS xattr</td><td>userns xattr chain</td></tr>
-          <tr><td>CVE-2024-21626</td><td>runc container escape</td><td>version + container detection</td></tr>
-        </tbody>
-      </table>
-    </div>
-
-    <h3>Remote service exploitation (10 CVEs + 3 non-CVE)</h3>
-    <div class="tw">
-      <table class="lin">
-        <thead><tr><th>CVE</th><th>Component</th><th>In s1n as</th></tr></thead>
-        <tbody>
-          <tr><td>CVE-2021-44228</td><td>Log4j (Log4Shell)</td><td>JNDI probe across UA/X-Api-Version/Referer</td></tr>
-          <tr><td>CVE-2022-22965</td><td>Spring4Shell</td><td>safe version probe</td></tr>
-          <tr><td>CVE-2017-5638</td><td>Struts2 OGNL</td><td>Runtime.exec(String[]) array overload</td></tr>
-          <tr><td>CVE-2019-11043</td><td>php-fpm</td><td>check_phpfpm</td></tr>
-          <tr><td>CVE-2023-46604</td><td>ActiveMQ</td><td>safe version probe</td></tr>
-          <tr><td>CVE-2023-22515</td><td>Confluence</td><td>safe version probe</td></tr>
-          <tr><td>CVE-2024-27198</td><td>TeamCity</td><td>safe version probe</td></tr>
-          <tr><td>CVE-2022-0543</td><td>Redis Lua escape</td><td>full RCE with uid proof</td></tr>
-          <tr><td>CVE-2011-2523</td><td>vsftpd 2.3.4 backdoor</td><td>full RCE with uid proof</td></tr>
-          <tr><td>CVE-2014-3120</td><td>Elasticsearch Groovy</td><td>full RCE via groovy exec</td></tr>
-          <tr><td>&mdash;</td><td>Docker API unauth</td><td>bind-mount root</td></tr>
-          <tr><td>&mdash;</td><td>L2 MAC resolve (ARP)</td><td>check_mac</td></tr>
-          <tr><td>&mdash;</td><td>BlueBorne/BlueFrag BT</td><td>needs BT adapter + proximity</td></tr>
-        </tbody>
-      </table>
-    </div>
-
-    <h3>Novel 2026 CVEs</h3>
+    <h3>2026 CVEs (10)</h3>
     <div class="call">
-      <p class="h">Operational currency</p>
-      <p>Ten CVEs from 2026, including two PHP emergency releases (Oct 2026), a kernel TCP race
-      (published 2026-10-15), and three kernel LPEs (Copy Fail, pedit COW, OVSwrap). This is not an archived
-      exploit kit &mdash; someone is actively maintaining it.</p>
+      <p class="h">Kept current</p>
+      <p>Ten identifiers are from 2026 and three from October 2026 alone. The PHP pair was fixed upstream on
+      2026-10-21, 17 days before capture. Handler names such as <code class="inl">php2shell</code> and
+      <code class="inl">node2shell</code> follow the public nicknames for those bugs. This is a maintained
+      toolkit, though for the newest entries the code mostly detects exposure and stops short of a finished
+      exploit.</p>
     </div>
     <div class="tw">
       <table class="lin">
-        <thead><tr><th>CVE</th><th>Handler</th><th>Notes</th></tr></thead>
+        <thead><tr><th>CVE</th><th>What it is</th><th>Level</th></tr></thead>
         <tbody>
-          <tr><td>CVE-2026-98432</td><td>tcprace</td><td>kernel TCP use-after-free &mdash; race in inet_opt; kernel CNA CVSS 9.8</td></tr>
-          <tr><td>CVE-2026-24061</td><td>check_telnetd</td><td>GNU InetUtils telnetd argument injection</td></tr>
-          <tr><td>CVE-2026-109618</td><td>php2shell</td><td>PHP OOM (Oct 2026 emergency release)</td></tr>
-          <tr><td>CVE-2026-109619</td><td>php2shell</td><td>PHP UAF (Oct 2026 emergency release)</td></tr>
-          <tr><td>CVE-2026-111497</td><td>node2shell</td><td>Brotli decoder overflow (handler targets Node.js)</td></tr>
-          <tr><td>CVE-2026-42945</td><td>nginx2shell</td><td>Nginx</td></tr>
-          <tr><td>CVE-2026-42533</td><td>check_nginx42533</td><td>Nginx (second CVE)</td></tr>
-          <tr><td>CVE-2026-31431</td><td>check_copyfail</td><td>Linux kernel algif_aead &ldquo;Copy Fail&rdquo; (LPE, CVSS 7.8)</td></tr>
-          <tr><td>CVE-2026-46331</td><td>check_peditcow</td><td>Linux kernel act_pedit &ldquo;pedit COW&rdquo; (LPE)</td></tr>
-          <tr><td>CVE-2026-64531</td><td>ovswrap</td><td>Linux kernel openvswitch &ldquo;OVSwrap&rdquo; (LPE)</td></tr>
+          <tr><td>CVE-2026-98432</td><td>Linux kernel TCP use-after-free, fixed upstream 2026-10-15. Public severity scores range from 5.9 to 9.8. The author&rsquo;s own status string says reliable exploitation still needs lab work.</td><td><span class="lv p">Probe</span></td></tr>
+          <tr><td>CVE-2026-24061</td><td>GNU InetUtils telnetd authentication bypass</td><td><span class="lv x">Exploit</span></td></tr>
+          <tr><td>CVE-2026-109618<br>CVE-2026-109619</td><td>PHP &ldquo;PHP2Shell&rdquo; pair, fixed 2026-10-21; one handler covers both</td><td><span class="lv p">Probe</span></td></tr>
+          <tr><td>CVE-2026-111497</td><td>Brotli decoder out-of-bounds write (&ldquo;node2shell&rdquo;); the handler targets Node.js</td><td><span class="lv p">Probe</span></td></tr>
+          <tr><td>CVE-2026-42945</td><td>nginx rewrite-module heap overflow</td><td><span class="lv p">Probe</span></td></tr>
+          <tr><td>CVE-2026-42533</td><td>nginx <code class="inl">map</code> + regex heap overflow; the author&rsquo;s strings describe a full chain with several preconditions</td><td><span class="lv x">Exploit</span></td></tr>
+          <tr><td>CVE-2026-31431</td><td>Linux kernel algif_aead &ldquo;Copy Fail&rdquo; (local)</td><td><span class="lv c">Check</span> + exploit mode</td></tr>
+          <tr><td>CVE-2026-46331</td><td>Linux kernel act_pedit &ldquo;pedit COW&rdquo; (local)</td><td><span class="lv c">Check</span> + exploit mode</td></tr>
+          <tr><td>CVE-2026-64531</td><td>Linux kernel openvswitch &ldquo;OVSwrap&rdquo; (local)</td><td><span class="lv c">Check</span> + exploit mode</td></tr>
         </tbody>
       </table>
+    </div>
+
+    <h3>Older local privilege escalation (12 handlers, 14 CVEs)</h3>
+    <div class="prose">
+      <p>The <code class="inl">privesc</code> command walks these in sequence and reports each as vulnerable,
+      patched or not exploitable.</p>
+    </div>
+    <div class="tw">
+      <table class="lin">
+        <thead><tr><th>CVE</th><th>Component</th><th>Level</th></tr></thead>
+        <tbody>
+          <tr><td>CVE-2021-4034</td><td>polkit pkexec (PwnKit)</td><td><span class="lv x">Exploit</span></td></tr>
+          <tr><td>CVE-2022-0847</td><td>Linux kernel (DirtyPipe)</td><td><span class="lv x">Exploit</span></td></tr>
+          <tr><td>CVE-2016-5195</td><td>Linux kernel (DirtyCow)</td><td><span class="lv x">Exploit</span></td></tr>
+          <tr><td>CVE-2021-3156</td><td>sudo (Baron Samedit)</td><td><span class="lv c">Check</span> + exploit mode</td></tr>
+          <tr><td>CVE-2021-3560</td><td>polkit D-Bus race</td><td><span class="lv u">Unresolved</span></td></tr>
+          <tr><td>CVE-2023-4911</td><td>glibc ld.so (Looney Tunables)</td><td><span class="lv u">Unresolved</span></td></tr>
+          <tr><td>CVE-2019-14287</td><td>sudo user-ID bypass</td><td><span class="lv p">Probe</span></td></tr>
+          <tr><td>CVE-2023-0386<br>CVE-2023-2640<br>CVE-2023-32629</td><td>OverlayFS escapes (one handler)</td><td><span class="lv c">Check</span> + exploit mode</td></tr>
+          <tr><td>CVE-2024-1086</td><td>nf_tables double-free</td><td><span class="lv c">Check</span> + exploit mode</td></tr>
+          <tr><td>CVE-2021-3493</td><td>Ubuntu OverlayFS</td><td><span class="lv c">Check</span> + exploit mode</td></tr>
+          <tr><td>CVE-2023-22809</td><td>sudoedit bypass</td><td><span class="lv c">Check</span></td></tr>
+          <tr><td>CVE-2024-21626</td><td>runc container escape</td><td><span class="lv c">Check</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note"><span class="lv u">Unresolved</span> marks two handlers where our analysis passes disagree on
+    whether the code goes beyond probing. We would rather say so than guess.</p>
+
+    <h3>Older remote services (10 CVEs)</h3>
+    <div class="tw">
+      <table class="lin">
+        <thead><tr><th>CVE</th><th>Component</th><th>Level</th></tr></thead>
+        <tbody>
+          <tr><td>CVE-2022-0543</td><td>Redis Lua sandbox escape</td><td><span class="lv x">Exploit</span></td></tr>
+          <tr><td>CVE-2011-2523</td><td>vsftpd 2.3.4 backdoor</td><td><span class="lv x">Exploit</span></td></tr>
+          <tr><td>CVE-2014-3120</td><td>Elasticsearch dynamic scripting</td><td><span class="lv x">Exploit</span></td></tr>
+          <tr><td>CVE-2021-44228</td><td>Log4j (Log4Shell)</td><td><span class="lv p">Probe</span></td></tr>
+          <tr><td>CVE-2022-22965</td><td>Spring4Shell</td><td><span class="lv p">Probe</span></td></tr>
+          <tr><td>CVE-2017-5638</td><td>Apache Struts 2</td><td><span class="lv p">Probe</span></td></tr>
+          <tr><td>CVE-2019-11043</td><td>php-fpm</td><td><span class="lv p">Probe</span></td></tr>
+          <tr><td>CVE-2023-46604</td><td>Apache ActiveMQ</td><td><span class="lv p">Probe</span></td></tr>
+          <tr><td>CVE-2023-22515</td><td>Atlassian Confluence</td><td><span class="lv p">Probe</span></td></tr>
+          <tr><td>CVE-2024-27198</td><td>JetBrains TeamCity</td><td><span class="lv p">Probe</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="prose">
+      <p>The module also has handlers that carry no CVE string: an unauthenticated Docker API handler (the same
+      kind of exposure this sample arrived through), a Bluetooth proximity probe, a neighbour-table lookup,
+      a lighttpd banner check, a probe of Apple&rsquo;s lockdownd port (62078), and one named
+      <code class="inl">silenttcp</code> whose purpose we could not determine.</p>
     </div>
   </section>
 
   <!-- PROCESS INJECTION -->
   <section>
-    <span class="kick">03 &middot; Injection</span>
-    <h2>Fileless execution &mdash; no disk, no new process</h2>
+    <span class="kick">03 &middot; In-memory execution</span>
+    <h2>Three ways to run code without a new file</h2>
     <div class="prose">
-      <p>Three in-memory execution primitives that go well beyond the typical Python RAT:
-      <code class="inl">shinject</code> does ptrace-based shellcode injection (analogous to Cobalt
-      Strike&rsquo;s Windows <code class="inl">shinject</code>, same idea via ptrace);
-      <code class="inl">memexec</code> loads ELF&nbsp;.so via memfd_create + dlopen (analogous to
-      Sliver&rsquo;s in-memory execution / BOF loading); <code class="inl">rop</code> runs remote
-      syscalls through libc gadgets with no executable mapping at all. Red-team-framework techniques,
-      not commodity malware.</p>
+      <p>The agent has three primitives for running operator-supplied code without writing a payload to disk.
+      None is new as a technique, but together they are more than most Python implants carry. The agent itself
+      is still an ordinary file on disk with ordinary persistence. <span class="ev c">code</span></p>
     </div>
     <div class="tw">
       <table>
-        <thead><tr><th>Primitive</th><th>Mechanism</th></tr></thead>
+        <thead><tr><th>Command</th><th>Mechanism</th></tr></thead>
         <tbody>
-          <tr><td class="m">memexec</td><td>ELF .so &rarr; <code class="inl">memfd_create</code> &rarr; <code class="inl">/proc/self/fd/N</code> &rarr; <code class="inl">dlopen</code> &rarr; call <code class="inl">entry(args)</code>. BOF semantics, 8 MB cap.</td></tr>
-          <tr><td class="m">shinject</td><td>ptrace attach &rarr; borrow syscall gadget from vdso/libc &rarr; remote mmap RWX &rarr; write shellcode &rarr; single-step until flag &rarr; restore registers. x86_64 only.</td></tr>
-          <tr><td class="m">rop</td><td>ROP-stepped remote syscalls through validated libc gadgets. No executable mapping created. Program shape: <code class="inl">{"defs":{}, "calls":[[nr, a1..a6],...]}</code> with back-references. x86_64 only.</td></tr>
+          <tr><td class="m">memexec</td><td>Loads a shared object into the agent&rsquo;s own process from an anonymous memory file (<code class="inl">memfd_create</code> then <code class="inl">dlopen</code>). The author calls these &ldquo;BOFs&rdquo; after the Cobalt Strike feature, though they are ordinary ELF shared objects. 8&nbsp;MB cap.</td></tr>
+          <tr><td class="m">shinject</td><td>Attaches to another process with ptrace, maps a page in it, runs supplied shellcode and restores the original state. x86_64 only; needs the same user or <code class="inl">CAP_SYS_PTRACE</code>.</td></tr>
+          <tr><td class="m">rop</td><td>Drives system calls inside another process by stepping through code already present in its libc, so no new executable memory is created. x86_64 only.</td></tr>
         </tbody>
       </table>
     </div>
@@ -323,73 +396,83 @@ a:hover{border-bottom-color:var(--accent)}
     <h2>Everything on the box</h2>
     <div class="prose">
       <p>The <code class="inl">steal</code> and <code class="inl">cryptokeys</code> modules together target browsers, wallets,
-      cloud credentials, AI tokens, messaging apps, and shell histories. The cryptocurrency module derives
-      addresses <strong>offline</strong> with pure-stdlib secp256k1, keccak256, RIPEMD-160, and BIP32 &mdash;
-      no network calls from the victim.</p>
+      cloud credentials, AI tokens, messaging apps and shell histories. <span class="ev c">code</span></p>
     </div>
 
-    <h3>Browser credential theft</h3>
-    <div class="prose">
-      <p><strong>7 Chromium-family browsers</strong> (Chrome, Chrome Beta, Chromium, Edge, Vivaldi, Opera, Brave)
-      with Safe Storage keyring decryption (PBKDF2-SHA1 + AES-CBC, <code class="inl">peanuts</code> fallback key).
-      <strong>Firefox</strong> (cookies + cert9.db + logins.json copied; password decryption not attempted).
-      <strong>9 Android browsers</strong> by package name.
-      <strong>9 crypto wallet extensions</strong> with Chrome extension IDs, including MetaMask vault decryption
-      (PBKDF2-SHA256 600k iterations + AES-GCM).</p>
-    </div>
+    <h3>Browsers and wallet extensions</h3>
+    <ul class="list">
+      <li><strong>7 Chromium-family browsers</strong> (Chrome, Chrome Beta, Chromium, Edge, Vivaldi, Opera, Brave): saved passwords are decrypted on the host using the browser&rsquo;s Safe Storage key, along with cookies, history and autofill.</li>
+      <li><strong>Firefox</strong>: cookies, cert9.db, key4.db and logins.json are copied. Passwords are not decrypted on the host, but those files allow offline decryption when no primary password is set.</li>
+      <li><strong>9 Android browsers</strong>, located by package name; databases are copied as-is.</li>
+      <li><strong>9 wallet extensions</strong>, located by Chrome extension ID. One ID is wrong: the entry labelled Coinbase Wallet does not match the real extension. A MetaMask vault can be decrypted only if the operator supplies the password with the task; otherwise the encrypted vault is taken as-is.</li>
+    </ul>
 
-    <h3>Non-browser targets</h3>
-    <div class="prose">
-      <p>AWS / GCP / Azure / Kubernetes / Docker / Git credentials. SSH keys. AI-assistant tokens
-      (OpenAI, Anthropic, HuggingFace, OpenRouter). Discord / Slack / Telegram / Steam sessions. KeePass
-      databases. Shell histories (10 files). 24 API-key regex patterns covering every major cloud, payment,
-      and messaging service.</p>
-    </div>
+    <h3>Everything else</h3>
+    <ul class="list">
+      <li>AWS, GCP, Azure, Kubernetes, Docker and Git credentials; SSH keys; VPN profiles.</li>
+      <li>AI-assistant tokens: OpenAI, Anthropic, HuggingFace, OpenRouter.</li>
+      <li>Discord, Slack, Telegram and Steam sessions; KeePass databases.</li>
+      <li>Ten shell and REPL history files.</li>
+      <li>24 API-key patterns covering many cloud, AI, payment and messaging services, plus BIP-39 mnemonic detection with checksum validation.</li>
+    </ul>
 
     <div class="call">
-      <p class="h">Offline crypto derivation</p>
-      <p>From the module&rsquo;s own docstring: &ldquo;A stealer that asks a balance API from the victim&rsquo;s
-      own machine leaves a log line, a DNS query and a timestamp on the host that was otherwise quiet. The
-      operator prices the addresses from his own egress, at his own pace.&rdquo;</p>
+      <p class="h">Offline address derivation</p>
+      <p>Found keys are turned into addresses on the victim with pure-Python secp256k1, Keccak-256, RIPEMD-160
+      and BIP32, with no network calls. The module&rsquo;s own docstring explains why: &ldquo;A stealer that asks
+      a balance API from the victim&rsquo;s own machine leaves a log line, a DNS query and a timestamp on the host
+      that was otherwise quiet. The operator prices the addresses from his own egress, at his own pace.&rdquo;</p>
     </div>
   </section>
 
   <!-- C2 -->
   <section>
     <span class="kick">05 &middot; Command &amp; control</span>
-    <h2>Cert-pinned TLS with four fallback transports</h2>
+    <h2>Pinned TLS, with HTTPS, DNS and relay alternatives</h2>
     <div class="prose">
-      <p>The primary channel is <strong>plaintext JSON over cert-pinned TLS</strong> (TLS&nbsp;1.3 negotiated in
-      lab; client offers 1.0&ndash;1.3). The bot authenticates with a PSK and pins the C2 certificate
-      (<code class="inl">sha256(DER cert)</code>, not the public key). Five transport schemes are selected by URI prefix:</p>
+      <p>The channel we observed and tested is <strong>JSON lines over certificate-pinned TLS</strong> on port
+      41443. The bot compares the SHA-256 of the server&rsquo;s certificate with a pin from its config and refuses
+      to send anything on a mismatch, then presents a pre-shared key in its first message.
+      <span class="ev s">sensor</span> <span class="ev l">lab</span></p>
+      <p>The code supports four other transports, chosen by URI scheme. The author&rsquo;s comments describe the
+      HTTPS path as the intended primary and pinned TLS as its fallback, but pinned TLS is the only one we saw
+      in use. <span class="ev c">code</span></p>
     </div>
     <div class="tw">
       <table>
-        <thead><tr><th>Transport</th><th>Details</th></tr></thead>
+        <thead><tr><th>Scheme</th><th>What it does</th><th>Evidence</th></tr></thead>
         <tbody>
-          <tr><td class="m">https://</td><td>Primary &mdash; <code class="inl">POST /api/&lt;verb&gt;</code> to :443 (Caddy-fronted). Sends SNI. Blends with ordinary HTTPS.</td></tr>
-          <tr><td class="m">tls://</td><td>Fallback &mdash; cert-pinned self-signed :41443. No SNI (<code class="inl">wrap_socket</code> without <code class="inl">server_hostname</code>).</td></tr>
-          <tr><td class="m">peer://</td><td>Peer-to-peer relay (meshed bots as proxies). Mentioned in code; not observed live.</td></tr>
-          <tr><td class="m">dns://</td><td>DNS-over-TCP &mdash; JSON &rarr; base32 &rarr; 48-char labels. TXT replies with <code class="inl">{"rid","m"}</code> envelope.</td></tr>
-          <tr><td class="m">doh://</td><td>DNS-over-HTTPS via Quad9 (9.9.9.9). Browser User-Agent.</td></tr>
+          <tr><td class="m">tls://</td><td>Pinned TLS to a self-signed listener, port 41443 by convention. No SNI. Default when the endpoint is a bare <code class="inl">host:port</code>.</td><td><span class="ev s">sensor</span> <span class="ev l">lab</span></td></tr>
+          <tr><td class="m">https://</td><td><code class="inl">POST /api/&lt;type&gt;</code> on port 443, validated against the system CA store and not pinned. The author&rsquo;s comment says it sits behind a Caddy reverse proxy with a real certificate.</td><td><span class="ev c">code</span></td></tr>
+          <tr><td class="m">peer://</td><td>JSON lines to another implant on the LAN, which relays to the C2.</td><td><span class="ev c">code</span></td></tr>
+          <tr><td class="m">dns://</td><td>DNS over TCP: messages are base32-encoded into query labels, replies come back in TXT records.</td><td><span class="ev c">code</span></td></tr>
+          <tr><td class="m">doh://</td><td>The same framing over DNS-over-HTTPS; the default resolver is Quad9.</td><td><span class="ev c">code</span></td></tr>
         </tbody>
       </table>
     </div>
-
-    <h3>Optional E2E layer</h3>
     <div class="prose">
-      <p>An optional bespoke end-to-end encryption layer wraps messages inside the TLS channel: ephemeral
-      <strong>X25519</strong> &rarr; <strong>HKDF-SHA256</strong> (salt <code class="inl">s1n-e2e</code>)
-      &rarr; 32-byte key &rarr; <strong>AES-256-GCM</strong> with random 12-byte nonces. It was <em>off</em> in the captured deployment
-      (<code class="inl">"e2e":null</code> in the live beacon).</p>
+      <p>There are five message types: <code class="inl">hello</code>, <code class="inl">beat</code>,
+      <code class="inl">note</code>, <code class="inl">task</code> and <code class="inl">result</code>. The server
+      hands out work by answering a heartbeat with a task that names one of the 92 commands.
+      <span class="ev l">lab</span></p>
+    </div>
+
+    <h3>Optional end-to-end layer</h3>
+    <div class="prose">
+      <p>The code can wrap messages in a second layer inside TLS: ephemeral <strong>X25519</strong>, then
+      <strong>HKDF-SHA256</strong>, then <strong>AES-256-GCM</strong> with random 12-byte nonces. It was
+      <em>off</em> in our lab run (<code class="inl">"e2e":null</code> in the beacon), and we do not know whether
+      the operator enables it. The <code class="inl">s1n-e2e</code> string is used only for key derivation; it is
+      not sent on the wire. <span class="ev c">code</span></p>
     </div>
 
     <h3>Lab-captured beacon</h3>
     <div class="code">
-      <div class="cap"><span class="tag">json</span> decrypted hello &middot; lab detonation</div>
+      <div class="cap"><span class="tag">json</span> hello &middot; lab run against our own listener &middot; abridged</div>
 <pre><code>{<span class="st">"t"</span>:<span class="st">"hello"</span>, <span class="st">"agent"</span>:<span class="st">"&lt;bot-id&gt;"</span>, <span class="st">"token"</span>:<span class="st">"&lt;PSK&gt;"</span>,
- <span class="st">"ver"</span>:<span class="st">"s1n-1.5"</span>, <span class="st">"e2e"</span>:<span class="kw">null</span>,
+ <span class="st">"ts"</span>:<span class="cm">&lt;unix&gt;</span>, <span class="st">"ver"</span>:<span class="st">"s1n-1.5"</span>,
  <span class="st">"meta"</span>:{<span class="st">"host"</span>:<span class="st">"..."</span>, <span class="st">"os"</span>:<span class="st">"Linux"</span>, <span class="st">"arch"</span>:<span class="st">"x86_64"</span>,
+   <span class="st">"e2e"</span>:<span class="kw">null</span>, <span class="cm">...</span>
    <span class="st">"modules"</span>:[<span class="st">"acedia"</span>,<span class="st">"api_keys"</span>,<span class="st">"avaritia"</span>,<span class="st">"browsers"</span>,
      <span class="st">"clip"</span>,<span class="st">"collect"</span>,<span class="st">"cryptosteal"</span>,<span class="st">"gula"</span>,
      <span class="st">"invidia"</span>,<span class="st">"luxuria"</span>,<span class="st">"superbia"</span>, <span class="cm">...</span>]}}</code></pre>
@@ -399,15 +482,15 @@ a:hover{border-bottom-color:var(--accent)}
   <!-- PERSISTENCE -->
   <section>
     <span class="kick">06 &middot; Persistence</span>
-    <h2>Five arms and a deadman switch</h2>
+    <h2>Five mechanisms and a deadman switch</h2>
     <div class="prose">
-      <p><code class="inl">standup</code> tries all five persistence mechanisms. The deadman switch triggers on
-      TTL expiry (default 90 days), orphan timeout (30 days without a successful hello), or an explicit expiry
-      timestamp &mdash; then self-uninstalls: kills processes, strips all persistence, deletes the agent.</p>
+      <p><code class="inl">standup</code> tries every persistence mechanism that applies to the host. In the lab,
+      a user-level run installed three: the systemd user unit, the cron keeper and the XDG autostart entry.
+      <span class="ev l">lab</span></p>
     </div>
     <div class="tw">
       <table>
-        <thead><tr><th>Arm</th><th>Mechanism</th></tr></thead>
+        <thead><tr><th>Mechanism</th><th>Detail</th></tr></thead>
         <tbody>
           <tr><td class="m">systemd</td><td>System or user unit, <code class="inl">Restart=always</code>, <code class="inl">RestartSec=20</code></td></tr>
           <tr><td class="m">crontab</td><td><code class="inl">@reboot</code> + <code class="inl">*/5 * * * *</code> keeper script</td></tr>
@@ -418,23 +501,35 @@ a:hover{border-bottom-color:var(--accent)}
       </table>
     </div>
     <div class="prose">
-      <p><strong>Ghost dormancy:</strong> the operator can park the implant silently with an encrypted knowledge
-      pack (<code class="inl">knowledge.enc</code> + <code class="inl">manifest.json</code>) and wake it later.</p>
+      <p>Everything is named after one configurable value. When the config gives none, the built-in default is
+      <code class="inl">systemd-resolved-helper</code>, chosen to look like a system service.
+      <span class="ev c">code</span></p>
+      <p><strong>Deadman switch.</strong> The agent removes itself when a time-to-live expires, when it has gone
+      too long without a successful check-in, or at an explicit expiry time: it kills its processes, strips its
+      persistence and deletes itself. The limits come from the config; nodes installed by
+      <code class="inl">propagate</code> default to 90 and 30 days. <span class="ev c">code</span></p>
+      <p><strong>Dormancy.</strong> A set of <code class="inl">ghost</code> commands lets the operator park an
+      implant and wake it later. They store <code class="inl">knowledge.enc</code> and
+      <code class="inl">manifest.json</code> under <code class="inl">~/.s1n/</code>; we did not determine what
+      the encrypted pack contains. <span class="ev c">code</span></p>
     </div>
   </section>
 
   <!-- PROPAGATION -->
   <section>
-    <span class="kick">07 &middot; Propagation</span>
-    <h2>SSH mesh with relay</h2>
+    <span class="kick">07 &middot; Lateral movement</span>
+    <h2>Operator-driven SSH spread, with relay</h2>
     <div class="prose">
-      <p>SSH lateral movement operates in two modes. <strong>Direct:</strong> the new node dials the C2 itself.
-      <strong>Peer:</strong> the new node talks only to the relay (this agent&rsquo;s LAN address), which forwards to
-      the C2 &mdash; the new node needs <em>no egress</em>. This builds a mesh behind NAT/firewalled networks.</p>
-      <p>Deployment ships the agent modules in base64 chunks via SSH exec, writes a fresh
-      <code class="inl">agent.json</code>, and starts via <code class="inl">nohup python3 agent.py</code>.
-      Auth via password (<code class="inl">SSH_ASKPASS</code>), key material, or key path. Deadman provisioned at
-      deploy: defaults 90-day TTL / 30-day orphan.</p>
+      <p>Nothing in the code we reviewed spreads on its own. Exploit handlers stop once they have shown code
+      execution, and installing on a new host is a separate <code class="inl">propagate</code> task the operator
+      must issue. This is a hands-on toolkit, not a worm. <span class="ev c">code</span></p>
+      <p><code class="inl">propagate</code> works over SSH in two modes. <strong>Direct:</strong> the new node
+      dials the C2 itself. <strong>Peer:</strong> the new node talks only to the node that installed it, which
+      relays to the C2, so the new node needs no route to the internet.</p>
+      <p>It copies the Python source for five of the six modules and starts it with the target&rsquo;s own
+      <code class="inl">python3</code>. The <code class="inl">cryptokeys</code> module is not copied, so nodes
+      installed this way lack offline address derivation. We did not confirm that the captured binary carries
+      those source files, so we do not know whether this particular build can propagate itself.</p>
     </div>
   </section>
 
@@ -443,64 +538,49 @@ a:hover{border-bottom-color:var(--accent)}
     <span class="kick">08 &middot; Detection</span>
     <h2>Signatures</h2>
     <div class="prose">
-      <p>The primary C2 is pinned TLS (TLS&nbsp;1.3 negotiated; client offers 1.0&ndash;1.3), so the
-      payload is usually encrypted.
-      <strong>TLS fingerprints</strong> for the <code class="inl">:41443</code> cert-pinned fallback path
-      (lab-captured from the glibc x86_64 build on Ubuntu 24.04 noble; the Alpine/musl build or a
-      different host OS may differ):
-      JA3&nbsp;<code class="inl">c12b4ccd5320bbb380ca1a9df90f771d</code>,
-      JA4&nbsp;<code class="inl">t13i311000_e8f1e7e78f70_d41ae481755e</code> &mdash;
-      no SNI (<code class="inl">wrap_socket</code> without <code class="inl">server_hostname</code>),
-      31 ciphers (including RSA key exchange and CBC-SHA), 10 extensions. The ClientHello offers
-      TLS&nbsp;1.0&ndash;1.3 with OpenSSL&rsquo;s full default cipher list &mdash; stock CPython&nbsp;3.11
-      restricts to TLS&nbsp;1.2+. The bytecode contains no <code class="inl">set_ciphers</code> or
-      <code class="inl">minimum_version</code> override, so the wider list comes from the CPython build
-      being compiled with <code class="inl">--with-ssl-default-suites=openssl</code> (Fedora/RHEL-family
-      packaging). A bundled libssl can still read the host&rsquo;s <code class="inl">openssl.cnf</code>,
-      so the fingerprint may vary by victim OS.
-      More distinctive than generic Python, but not unique to s1n. Pair with <code class="inl">:41443</code>
-      + no-SNI + a persistent connection with ~2&nbsp;s heartbeats for high confidence. The
-      <code class="inl">:443</code> primary path sends SNI
-      (<code class="inl">wrap_socket</code> with <code class="inl">server_hostname</code>),
-      so its fingerprints differ.
-      A sanitized ClientHello PCAP is at <a href="detection/s1n_clienthello.pcap">s1n_clienthello.pcap</a>
-      (lab IPs only, MACs zeroed) for independent JA3 verification.
-      Network rules also target the <code class="inl">s1n-e2e</code> magic (when the optional E2E layer
-      is enabled), the non-standard <code class="inl">:41443</code> fallback port, and the
-      <code class="inl">/api/</code> path.
-      YARA rules target PyInstaller-extracted modules or process memory &mdash; the outer ELF is
-      zlib-compressed and matches no identity strings on disk.</p>
+      <p>The channel is TLS, so network detection has to work from the handshake and connection behaviour.
+      Fingerprints for the pinned-TLS path, captured in the lab from the glibc build on Ubuntu 24.04:
+      <span class="ev l">lab</span></p>
     </div>
+    <dl class="ioc fp">
+      <dt>JA3</dt><dd>c12b4ccd5320bbb380ca1a9df90f771d</dd>
+      <dt>JA4</dt><dd>t13i311000_e8f1e7e78f70_d41ae481755e</dd>
+    </dl>
+    <ul class="list">
+      <li><strong>What is unusual.</strong> The ClientHello has no SNI, 31 cipher suites including RSA key exchange and CBC-SHA, and offers TLS 1.0 to 1.3. Stock CPython 3.11 restricts itself to TLS 1.2+ and a narrower list, and the code sets no override. That points to a Python built to use OpenSSL&rsquo;s defaults (<code class="inl">--with-ssl-default-suites=openssl</code>), which some distributions do, Fedora and RHEL among them. We did not examine the bundled libraries, so treat this as a lead, not a finding.</li>
+      <li><strong>Not unique.</strong> Any program on the same kind of Python build that keeps the defaults will match. Pair the fingerprint with port 41443, no SNI and a long-lived connection with periodic heartbeats. The heartbeat interval is set by the operator&rsquo;s config, so we give no fixed value.</li>
+      <li><strong>May vary.</strong> The musl build bundles a different OpenSSL, and OpenSSL configuration on the victim can change the offer. The HTTPS path will also differ whenever the endpoint is a hostname, because it then sends SNI.</li>
+      <li><strong>Check it yourself.</strong> A sanitized ClientHello capture is at <a href="detection/s1n_clienthello.pcap">s1n_clienthello.pcap</a> (lab addresses only, MACs and timestamps zeroed).</li>
+      <li><strong>YARA.</strong> The rules target extracted modules or process memory. The PyInstaller archive is compressed, so none of the identifying strings appear in the packed file on disk; match that by hash.</li>
+    </ul>
     <div class="code">
-      <div class="cap"><span class="tag">suricata</span> <a href="detection/s1n.rules">s1n.rules</a> <span class="sp"></span><button class="cp" data-copy="sura">copy</button></div>
-<pre><code id="sura">alert tcp any any -&gt; any any (msg:<span class="st">"s1n-1.5 E2E record magic (s1n-e2e)"</span>;
-    flow:established; content:<span class="st">"s1n-e2e"</span>; fast_pattern;
-    classtype:trojan-activity; sid:<span class="nm">9100001</span>; rev:1;)
-
-alert tcp any any -&gt; any <span class="nm">41443</span> (msg:<span class="st">"s1n-1.5 possible cert-pinned fallback C2 (:41443)"</span>;
-    flow:to_server,established; content:<span class="st">"|16 03|"</span>; depth:<span class="nm">2</span>;
-    classtype:bad-unknown; sid:<span class="nm">9100002</span>; rev:<span class="nm">2</span>;)
-
-alert tls any any -&gt; any <span class="nm">41443</span> (msg:<span class="st">"s1n-1.5 cert-pinned fallback JA3 + :41443"</span>;
+      <div class="cap"><span class="tag">suricata</span> <a href="detection/s1n.rules">s1n.rules</a> &middot; abridged, the file adds thresholds <span class="sp"></span><button class="cp" data-copy="sura">copy</button></div>
+<pre><code id="sura">alert tls any any -&gt; any <span class="nm">41443</span> (msg:<span class="st">"s1n-1.5 pinned-TLS C2 JA3 + :41443"</span>;
     ja3.hash; content:<span class="st">"c12b4ccd5320bbb380ca1a9df90f771d"</span>;
-    classtype:trojan-activity; sid:<span class="nm">9100003</span>; rev:<span class="nm">2</span>;)
+    classtype:trojan-activity; sid:<span class="nm">9100003</span>; rev:<span class="nm">3</span>;)
 
 alert tls any any -&gt; any any (msg:<span class="st">"s1n-1.5 possible TLS ClientHello (JA3, triage)"</span>;
     ja3.hash; content:<span class="st">"c12b4ccd5320bbb380ca1a9df90f771d"</span>;
-    classtype:bad-unknown; sid:<span class="nm">9100004</span>; rev:1;)</code></pre>
+    classtype:bad-unknown; sid:<span class="nm">9100004</span>; rev:<span class="nm">2</span>;)
+
+alert tcp any any -&gt; any <span class="nm">41443</span> (msg:<span class="st">"s1n-1.5 possible pinned-TLS C2 port (:41443, triage)"</span>;
+    flow:to_server,established; content:<span class="st">"|16 03|"</span>; depth:<span class="nm">2</span>;
+    classtype:bad-unknown; sid:<span class="nm">9100002</span>; rev:<span class="nm">3</span>;)</code></pre>
     </div>
     <div class="code">
-      <div class="cap"><span class="tag">yara</span> <a href="detection/s1n.yar">s1n.yar</a> &middot; excerpt &mdash; full rule has additional strings <span class="sp"></span><button class="cp" data-copy="yara">copy</button></div>
+      <div class="cap"><span class="tag">yara</span> <a href="detection/s1n.yar">s1n.yar</a> &middot; excerpt, the full rule has more strings <span class="sp"></span><button class="cp" data-copy="yara">copy</button></div>
 <pre><code id="yara"><span class="kw">rule</span> s1n_framework {
   <span class="kw">strings</span>:
     $ver   = <span class="st">"s1n-1.5"</span>
-    $magic = <span class="st">"s1n-e2e"</span>
+    $kdf   = <span class="st">"s1n-e2e"</span>
+    $attr1 = <span class="st">"exported by sky c2"</span> <span class="kw">nocase</span>
+    $attr2 = <span class="st">"pwned by s1ngularity"</span> <span class="kw">nocase</span>
     $sin1  = <span class="st">"avaritia"</span>    $sin2 = <span class="st">"luxuria"</span>
     $sin3  = <span class="st">"invidia"</span>     $sin4 = <span class="st">"superbia"</span>
-    $sin5  = <span class="st">"gula"</span>        $sin6 = <span class="st">"acedia"</span>
-    $sin7  = <span class="st">"ira"</span>
+    $sin5  = <span class="st">"acedia"</span>
   <span class="kw">condition</span>:
-    ($ver <span class="kw">and</span> $magic) <span class="kw">or</span> (4 <span class="kw">of</span> ($sin*))
+    <span class="kw">any of</span> ($attr*) <span class="kw">or</span> ($ver <span class="kw">and</span> $kdf) <span class="kw">or</span>
+    (4 <span class="kw">of</span> ($sin*) <span class="kw">and</span> ($ver <span class="kw">or</span> $kdf))
 }</code></pre>
     </div>
   </section>
@@ -511,35 +591,59 @@ alert tls any any -&gt; any any (msg:<span class="st">"s1n-1.5 possible TLS Clie
     <h2>Indicators of compromise</h2>
     <dl class="ioc">
       <dt>C2 / delivery</dt>
-      <dd>87.232.225.129 &mdash; loader :80 (observed; <code class="inl">/agent.bin</code>, <code class="inl">/agent.bin.alpine</code>), C2 :41443 (observed), :443 (from code, not observed)</dd>
+      <dd>87.232.225.129 &mdash; loader :80 (observed; <code class="inl">/agent.bin</code>, <code class="inl">/agent.bin.alpine</code>), C2 :41443 (from the observed launch command; we made no live contact with it)</dd>
       <dt>Protocol markers</dt>
-      <dd><code class="inl">s1n-e2e</code> record magic &middot; <code class="inl">/api/&lt;verb&gt;</code> HTTPS POST &middot; cert-pinned :41443 &middot; DNS TXT/base32 tunneling</dd>
+      <dd>cert-pinned TLS to :41443, no SNI &middot; <code class="inl">/api/&lt;type&gt;</code> HTTPS POST (from code; host is set by config and was not observed) &middot; DNS TXT/base32 tunneling (from code)</dd>
       <dt>Host artifacts</dt>
-      <dd><code class="inl">~/.s1n/</code> &middot; <code class="inl">systemd-resolved-helper.desktop</code> &middot; <code class="inl">c2-un-*</code> systemd units &middot; <code class="inl">/tmp/.ss.png</code> &middot; <code class="inl">knowledge.enc</code> &middot; <code class="inl">ghost_dir</code> &middot; <code class="inl"># exported by sky c2</code></dd>
+      <dd><code class="inl">~/.s1n/</code> (install directory; also holds <code class="inl">knowledge.enc</code> and <code class="inl">manifest.json</code>) &middot; <code class="inl">/tmp/.ss.png</code> &middot; transient <code class="inl">c2-un-*</code> systemd units during self-uninstall</dd>
+      <dt>Persistence (default name)</dt>
+      <dd><code class="inl">~/.config/systemd/user/systemd-resolved-helper.service</code> &middot; <code class="inl">~/.config/autostart/systemd-resolved-helper.desktop</code> &middot; <code class="inl">/tmp/.systemd-resolved-helper.keeper</code> &middot; cron block <code class="inl"># &gt;&gt;&gt; systemd-resolved-helper</code></dd>
+      <dd class="sub"><code class="inl">systemd-resolved-helper</code> is the built-in default. An operator can set another name in the config, and these paths change with it.</dd>
       <dt>Cookie export</dt>
       <dd><code class="inl"># exported by sky c2</code> header in Netscape cookies.txt</dd>
-      <dt>Attribution strings</dt>
-      <dd><code class="inl">pwned by s1ngularity</code> &middot; <code class="inl">exported by sky c2</code> &middot; <code class="inl">c2bof</code> &middot; <code class="inl">__c2py__</code></dd>
+      <dt>Self-identifying strings</dt>
+      <dd><code class="inl">s1n-1.5</code> &middot; <code class="inl">pwned by s1ngularity</code> &middot; <code class="inl">exported by sky c2</code></dd>
+      <dt>In-memory names</dt>
+      <dd><code class="inl">c2bof</code> and <code class="inl">c2ext-</code> (memfd name prefixes) &middot; <code class="inl">__c2py__</code> &middot; <code class="inl">s1n-e2e</code> (key-derivation constant, not a network marker)</dd>
       <dt>Dates</dt>
-      <dd>Captured 2026-11-07. C2 dark by 2026-11-16. Analysis published 2026-12-05.</dd>
+      <dd>Captured 2026-11-07. C2 unreachable by 2026-11-16. Analysis published 2026-12-05.</dd>
       <dt>Sample (glibc build)</dt>
       <dd><span class="hash">42a822dbb4559f954fb9627d64d8c955f50c63cf49423e1af18e4bd092d89e95 <button class="cp" data-copy="sha">copy</button></span></dd>
-      <dd style="font-size:12.5px;color:var(--muted)">Alpine/musl build (<code class="inl">agent.bin.alpine</code>) was not captured.</dd>
+      <dd class="sub">9,068,800 bytes. The Alpine/musl build (<code class="inl">agent.bin.alpine</code>) was not captured.</dd>
     </dl>
     <span id="sha" hidden>42a822dbb4559f954fb9627d64d8c955f50c63cf49423e1af18e4bd092d89e95</span>
     <div class="call" style="margin-top:20px">
       <p class="h">Naming note</p>
-      <p>The <code class="inl">s1ngularity</code> attribution string collides with an unrelated 2025 Nx
-      supply-chain incident that used the same name. We assert <strong>no link</strong> &mdash; the shared
-      name is coincidental; the codebases, infrastructure, and TTPs are entirely different.</p>
+      <p>The <code class="inl">s1ngularity</code> string is also the name used in a 2025 supply-chain
+      incident affecting Nx packages. We found <strong>no evidence of a link</strong> and make no attribution:
+      the code and infrastructure we examined share nothing with that incident beyond the name, and we
+      cannot say whether the name is a coincidence or a borrowing.</p>
     </div>
+  </section>
+
+  <!-- LIMITS -->
+  <section>
+    <span class="kick">10 &middot; Limits</span>
+    <h2>What we do not know</h2>
+    <ul class="list">
+      <li>The operator&rsquo;s config file was not captured, so we have neither the pre-shared key nor the certificate pin, and we cannot say which optional features were switched on.</li>
+      <li>We never contacted the live C2. Everything about the protocol comes from running the sample against our own listener.</li>
+      <li>Exploit levels come from the author&rsquo;s strings. No exploit handler was run, and two are marked unresolved.</li>
+      <li>Several commands have a handler but no recovered description, and three have no handler at all.</li>
+      <li>The musl build was offered by the loader but not saved.</li>
+      <li>The build-environment lead from the TLS fingerprint is unconfirmed.</li>
+    </ul>
+    <p class="note"><strong>Revision 2 (2026-12-05).</strong> Corrected the beacon layout, the status of the
+    <code class="inl">s1n-e2e</code> string (not a network marker; the matching Suricata rule is withdrawn), the
+    C2 transport roles and the per-CVE handler levels; added the sin-to-handler mapping; removed the claim that
+    the framework spreads by itself; tightened the YARA rule.</p>
   </section>
 
   <footer>
     <p class="mono">s1n-1.5 &middot; modular Python post-exploitation framework &middot; TLP:CLEAR</p>
-    <p>Captured on our own sensor via Docker-API exec delivery. Analysis combines static extraction
-    (PyInstaller-extracted bytecode, disassembly, strings) and controlled lab detonation (isolated VM,
-    no uplink). No malware binaries are distributed in this repository. Full writeup in
+    <p>Captured on our own sensor. Analysis combines static extraction (PyInstaller-extracted bytecode,
+    disassembly, strings) and controlled lab runs (isolated VM, no uplink). No malware binaries are
+    distributed in this repository. Full writeup in
     <a href="https://github.com/its-pickle-rickk/S1n">README.md</a>.</p>
     <p><a href="https://github.com/its-pickle-rickk/S1n">GitHub</a> &middot;
     <a href="https://github.com/its-pickle-rickk/Heyiwei">Heyiwei / LTM2</a> &middot;

@@ -1,29 +1,38 @@
 # s1n-1.5 — a modular Python post-exploitation framework
 
 *Phoenix A honeypot project — technical malware analysis*
-*Captured on our own sensor. Published 2026-12-05.*
+*Captured on our own sensor 2026-11-07. Published 2026-12-05. Revision 2 (2026-12-05); see [Revision history](#revision-history).*
 
 ---
 
 ## Executive summary
 
 **s1n-1.5** is a modular Linux post-exploitation framework written in Python and shipped as a
-single ~8.6 MB PyInstaller ELF. Unlike the C/Go commodity (Mirai/Gafgyt) that dominates honeypot
-captures, s1n is a full **RAT + self-propagating exploiter + comprehensive credential/crypto
-stealer** under a single encrypted control plane. It is lightly detected (~2/75 on VirusTotal at
-capture, 2026-11-07),
-undocumented in public reporting (as of 2026-12-05), and — notably — **operationally current**: its exploit set
-reaches from the 2011 vsftpd 2.3.4 backdoor to **CVE-2026-98432**, a Linux-kernel TCP use-after-free
-(kernel CNA CVSS 9.8) published roughly three weeks before capture.
+single 9.1 MB PyInstaller ELF. Unlike the C/Go commodity (Mirai/Gafgyt) that dominates honeypot
+captures, s1n combines a **remote-access agent, an exploit toolkit and a broad credential/crypto
+stealer** behind one operator-driven control channel. About 2 of 75 engines on VirusTotal detected
+it at capture (2026-11-07), and we found no public reporting on it as of 2026-12-05.
 
-Its command modules are codenamed after the **deadly sins** — all seven of the classical set
-(`avaritia`, `luxuria`, `invidia`, `superbia`, `gula`, `acedia`, `ira`), a distinctive
-and so-far-unpublished signature.
+It is **kept current**. Its code references 34 CVEs, from the 2011 vsftpd 2.3.4 backdoor to three
+disclosed in October 2026; the newest (the PHP pair CVE-2026-109618/109619) was fixed upstream on
+2026-10-21, 17 days before capture. The handlers behind those identifiers range from version checks
+to working exploits, and for the newest entries the code mostly detects exposure and stops short of
+a finished exploit (see §4).
 
-The C2 channel is **plaintext JSON over cert-pinned TLS** (TLS 1.3 negotiated in lab; the client
-offers 1.0–1.3), with DNS/DoH fallback transports and an **optional** bespoke end-to-end layer
-(X25519 + HKDF-SHA256 + AES-GCM, magic `s1n-e2e`) that was *off* in the captured deployment. The bot authenticates with a **PSK** (sent as the
-`token` in its beacon) and **pins the C2 certificate**, and it ships an elaborate **deadman self-uninstall**.
+Seven of its 92 commands are named after the **deadly sins**. Five are aliases for ordinary
+handlers (`avaritia` → wallets, `luxuria` → sessions, `invidia` → sprawl, `superbia` → privesc,
+`gula` → collect) and two (`acedia`, `ira`) have no handler in this build.
+
+The channel we observed and tested is **JSON over certificate-pinned TLS** on port 41443 (TLS 1.3
+negotiated in lab; the client offers 1.0–1.3). The code also supports HTTPS, DNS, DoH and
+peer-relay transports, and an **optional** end-to-end layer (X25519 + HKDF-SHA256 + AES-GCM) that
+was *off* in our lab run. The bot authenticates with a **PSK** (sent as the `token` in its beacon),
+**pins the C2 certificate**, and has a **deadman self-uninstall**.
+
+**Evidence labels.** Claims in this report rest on one of three kinds of evidence, and we try to
+say which: **sensor** (seen on the honeypot), **lab** (confirmed by running the sample in an
+isolated VM against our own listener), and **code** (read from the extracted bytecode and its
+strings, including the author's own comments, and not exercised by us).
 
 > **Scope / confidence note.** This analysis combines **static** evidence (PyInstaller-extracted
 > bytecode, disassembly and strings) and a **controlled lab detonation** (isolated VM, no uplink)
@@ -37,37 +46,29 @@ offers 1.0–1.3), with DNS/DoH fallback transports and an **optional** bespoke 
 
 ## Key findings
 
-- **Framework, not a bot.** Six cooperating modules (`agent`, `exploits`, `steal`, `cryptokeys`,
-  `bip39`, `dnsframe`) behind a 92-verb RAT dispatcher with runtime-loadable external modules.
-- **34 named CVEs, spanning 2011–2026.** The exploit module explicitly names 34 CVEs —
-  14 local privilege escalation (the overlay row covers 3), 10 remote service exploitation, and 10 novel 2026 CVEs
-  (including 3 kernel LPEs). The most significant: **CVE-2026-98432** (Linux kernel
-  TCP use-after-free, kernel CNA CVSS 9.8, published 2026-10-15 — roughly three weeks before
-  capture).
-- **12-rung local root ladder** (pre-2026) **+ 3 novel 2026 kernel LPEs** (Copy Fail, pedit COW, OVSwrap).
-  `privesc` runs checks for PwnKit, DirtyPipe, Baron Samedit, polkit dbus race, DirtyCow, sudo
-  bypass, overlay escapes, sudoedit, nf_tables, Looney Tunables, OverlayFS xattr, and runc escape —
-  each with a version check; five with weaponized runners (gcc builds, splice(2) via ctypes,
-  madvise+/proc/self/mem race, dbus-send kill).
-- **Self-spreads.** SSH `propagate` (peer/direct mode with relay, deadman-provisioned), plus a
-  sequential remote exploit chain and a `sprawl` credential-harvesting module → wormable.
-- **Process injection without disk or new processes.** `shinject` (ptrace → remote mmap RWX → 
-  shellcode, x86_64) and `rop` (ROP-stepped remote syscalls through libc gadgets, no injected code).
-  `memexec` (memfd_create → dlopen in-process BOF). All fileless.
-- **Modern secret theft.** 7 Chromium-family browsers + Firefox + 9 Android browsers (by package name),
-  MetaMask vault decryption (PBKDF2-SHA256 600k + AES-GCM), 9 crypto wallet browser extensions
-  (with Chrome extension IDs), SSH/AWS/GCP/Kubernetes/Docker/Git/AI-assistant tokens, 24 API-key
-  regex patterns, shell histories, messaging apps (Discord/Slack/Telegram/Steam), and **pure-stdlib
-  secp256k1/keccak256/RIPEMD-160/BIP32** for offline key→address derivation (no network calls from
-  the victim). Includes **Android/Termux** targeting.
-- **Credential spray.** POP3/IMAP/SMTP/HTTP-POST slow spray with lockout detection, 5-second floor
-  delay, 1000-entry cap.
-- **Bespoke E2E crypto** under TLS, with code-integrity binding and a multi-transport (TLS / DNS /
-  DoH / peer) fallback design.
-- **Ghost dormancy.** Encrypted knowledge pack (`knowledge.enc`) + manifest; the bot can go dormant
-  and wake on operator pull.
-- **Anti-forensics.** Deadman switch, encrypted on-disk module store, process/persistence self-wipe,
-  and a `troll` command (desktop notification + TTS: "pwned by s1ngularity").
+- **Framework, not a bot.** Six Python modules (`agent`, `exploits`, `steal`, `cryptokeys`,
+  `bip39`, `dnsframe`) behind a 92-command dispatcher, with runtime-loadable extensions. Three of
+  the 92 advertised commands have no handler in this build. *(lab, code)*
+- **34 CVEs referenced, 2011–2026.** 14 older local privilege-escalation CVEs (12 handlers),
+  10 older remote-service CVEs, and 10 from 2026. All 34 identifiers are literal strings in the
+  sample. Handlers range from version checks to exploits that report proof of execution; §4 gives
+  a level for each. We ran none of them. *(code)*
+- **Operator-driven, not self-spreading.** Exploit handlers stop once they have shown code
+  execution. Installing on another host is a separate SSH `propagate` task (direct or relayed)
+  that the operator must issue. *(code)*
+- **In-memory execution.** `memexec` (shared object loaded from an anonymous memory file),
+  `shinject` (ptrace injection, x86_64) and `rop` (system calls driven through existing libc
+  code, no new executable memory). *(code)*
+- **Broad secret theft.** 7 Chromium-family browsers, Firefox, 9 Android browsers (by package
+  name), 9 wallet browser extensions (by Chrome extension ID), SSH/AWS/GCP/Kubernetes/Docker/Git
+  and AI-assistant tokens, 24 API-key patterns, shell histories, messaging apps, and
+  **pure-Python secp256k1/Keccak-256/RIPEMD-160/BIP32** for offline key-to-address derivation.
+  Includes **Android/Termux** targeting. *(code)*
+- **Credential spray.** POP3/IMAP/SMTP/HTTP-POST, deliberately slow, with lockout detection. *(code)*
+- **Pinned-TLS C2 with alternatives.** Pinned TLS on :41443 is what we saw and tested; HTTPS,
+  DNS, DoH and peer-relay transports and an optional end-to-end layer exist in code. *(sensor, lab, code)*
+- **Dormancy and self-removal.** `ghost` commands park and wake an implant; a deadman switch
+  removes it after a time limit or a long loss of contact. *(code)*
 
 ---
 
@@ -77,17 +78,18 @@ offers 1.0–1.3), with DNS/DoH fallback transports and an **optional** bespoke 
 |---|---|
 | Internal name / version | `s1n-1.5` (`VER` constant) |
 | Packaging | PyInstaller one-file, **Python 3.11**, stripped ELF x86-64 |
-| Size | 9,068,800 bytes (~8.6 MB) |
+| Size | 9,068,800 bytes (9.1 MB / 8.6 MiB) |
 | SHA-256 | `42a822dbb4559f954fb9627d64d8c955f50c63cf49423e1af18e4bd092d89e95` |
-| Detection at capture | ~2/75 on VirusTotal (2026-11-07) |
+| Detection at capture | ~2/75 on VirusTotal (2026-11-07; existing scans, we did not upload it) |
 | Public reporting | None found (as of 2026-12-05) |
 
 The low detection rate is consistent with both the PyInstaller format (little native-code signal
-for AV) **and** genuine novelty — the framework is undocumented and the control protocol is custom.
+for AV) and with the framework being new to public reporting.
 
-> **Naming note.** The `s1ngularity` attribution string collides with an unrelated 2025 Nx
-> supply-chain incident that used the same name. We assert **no link** — the shared name is
-> coincidental; the codebases, infrastructure, and TTPs are entirely different.
+> **Naming note.** The `s1ngularity` string is also the name used in a 2025 supply-chain incident
+> affecting Nx packages. We found **no evidence of a link** and make no attribution: the code and
+> infrastructure we examined share nothing with that incident beyond the name, and we cannot say
+> whether the name is a coincidence or a borrowing.
 
 ---
 
@@ -98,16 +100,19 @@ loaded at runtime (`extload`/`extcall`/`extlist`/`extunload`) from an encrypted 
 
 | Module | Role |
 |---|---|
-| `agent` | C2 beacon, 92-verb RAT dispatch, in-memory execution, persistence, deadman |
-| `exploits` | 34-CVE exploit chain (10 remote + 14 local privesc + 10 novel 2026 incl. 3 kernel LPE) |
+| `agent` | C2 beacon, 92-command dispatch, in-memory execution, persistence, deadman |
+| `exploits` | Checks, probes and exploits referencing 34 CVEs (14 older local, 10 older remote, 10 from 2026) |
 | `steal` | Browser credentials, cloud/dev secrets, AI-assistant tokens, shell histories |
 | `cryptokeys` | Cryptocurrency wallet / keystore / seed extraction |
 | `bip39` | Mnemonic detection + 24 API-key regex patterns + classification |
 | `dnsframe` | DNS-tunnel (TXT/base32) exfiltration transport |
 
-### RAT command surface (92 verbs — full beacon `modules` array)
+### Command surface (92 commands — full beacon `modules` array)
 
-The authoritative verb list is the `modules` array in the bot's `hello` beacon, captured decrypted
+Terminology: *modules* here means the six Python files above; *commands* means the 92 names the
+bot advertises (confusingly, in a beacon field called `modules`).
+
+The authoritative command list is the `modules` array in the bot's `hello` beacon, captured decrypted
 in the lab. All 92 entries:
 
 `acedia`, `api_keys`, `apikeys`, `avaritia`, `browsers`, `btfrag`, `capab`, `cat`, `chromium`,
@@ -122,66 +127,87 @@ in the lab. All 92 entries:
 `sprawl`, `spray`, `sshexec`, `standup`, `superbia`, `sysinfo`, `tcprace`, `troll`, `uninstall`,
 `vsftpd`, `wallets`, `watch`
 
-Grouped by function:
+Grouped by function. Descriptions marked *(name only)* are inferred from the command name: we
+recovered a handler for them but no docstring or status text, so treat them as unconfirmed.
 
-- **Execution / in-memory:** `memexec` (ELF .so via memfd_create → dlopen, BOF semantics),
-  `shinject` (ptrace shellcode injection, x86_64), `rop` (ROP-stepped remote syscalls via libc
-  gadgets), `pyexec` (exec pushed Python in-process with agent namespace), `extload`/`extcall`/
-  `extlist`/`extunload`/`ext` (runtime extension registry: .so via memfd or .py namespace)
-- **Spread / escalate:** `propagate` (SSH lateral, peer/direct modes with relay + deadman TTL),
-  `plague`, `sshexec`, `sprawl`, `privesc`/`privesc_check` (12-CVE auto-ladder), `exploit`
-  (sequential remote chain), plus 18 named service handlers (`btfrag`, `chromium`, `copyfail`,
-  `docker`, `dockerapi`, `elastic`, `lighttpd`, `lockdown`, `log4shell`, `mac`, `ovswrap`, `pedit`,
-  `php2shell`, `redis`, `silenttcp`, `tcprace`, `vsftpd`, and the `hijack` browser-extension handler)
-- **Steal:** `browsers` (7 Chromium + Firefox, Android), `chromium`, `wallets`, `cryptokeys`,
-  `cryptosteal`, `keyscan`/`keyloot` (key-to-address offline derivation), `clipper`/`clip`
-  (clipboard hijack), `apikeys`/`api_keys`, `memscrape`/`mem` (memory scraping), `ocr`,
-  `sessions`, `filescan`, `collect`, `identity`/`idb`, `cat`, `env`
-- **Credential spray:** `spray` (POP3/IMAP/SMTP/HTTP-POST, lockout-aware, capped)
+- **Execution / in-memory:** `memexec`, `shinject`, `rop` (see §4.4), `pyexec` (run pushed Python
+  in the agent's process), `extload`/`extcall`/`extlist`/`extunload`/`ext` (runtime extensions),
+  `shell`
+- **Escalate / exploit:** `privesc`/`privesc_check` (the local ladder), `exploit` (sequential
+  remote chain), plus per-target handlers: `btfrag`, `copyfail`, `docker`, `dockerapi`, `elastic`,
+  `lighttpd`, `lockdown`, `log4shell`, `mac`, `ovswrap`, `pedit`, `php2shell`, `redis`, `tcprace`,
+  `vsftpd`
+- **Lateral movement:** `propagate` (SSH install, direct or relayed), `sshexec`
+- **Steal:** `browsers`, `chromium`, `wallets`, `cryptokeys`, `cryptosteal`, `keyscan`/`keyloot`
+  (offline key-to-address derivation), `apikeys`/`api_keys`, `sessions`, `filescan`, `collect`
+  (bulk collection), `identity`/`idb`, `cat`, `env`, `sprawl` *(name only; grouped with the
+  credential handlers)*
+- **Credential spray:** `spray`
 - **Keylogging:** `keys_on`, `keys_off`, `keys_dump`
-- **Recon / housekeeping:** `sysinfo`, `enum`, `capab` (capability inventory: cores/mem/GPU/module-hashes),
-  `watch`, `shadow`, `clean`, `getfile`, `putfile`, `ls`, `ps`, `screenshot` (→ `/tmp/.ss.png`),
-  `kill`, `sleep`, `shell`, `silent`
-- **Persistence:** `persist`/`persist_status`, `standup` (arm all mechanisms), `uninstall`, `deadman`
-  (view/extend/clear expiry), `endpoints` (rewrite C2 list in-place)
-- **Ghost:** `ghost`/`ghost_status`, `ghost_wake`, `ghost_pull`, `ghost_sleep` (dormancy + encrypted knowledge pack)
-- **Troll:** `troll` (desktop notify-send + TTS "pwned by s1ngularity")
-- **Deadly-sins codenames (all 7):** `avaritia`, `luxuria`, `invidia`, `superbia`, `gula`, `acedia`,
-  `ira`. All seven appear in the beacon `modules` array alongside the named modules. Their function
-  could not be determined from
-  static analysis — the deadly-sin names map to dispatch entries whose handler code is in the
-  compressed bytecode (not the extracted strings), so the mapping is confirmed but the behaviour is not
+- **Recon / housekeeping:** `sysinfo`, `enum`, `capab` (capability inventory), `clean`, `getfile`,
+  `putfile`, `ls`, `ps`, `screenshot` (→ `/tmp/.ss.png`), `kill`, `sleep`
+- **Persistence:** `persist`/`persist_status`, `standup`, `uninstall`, `deadman`, `endpoints`
+  (rewrite the C2 list)
+- **Dormancy:** `ghost`/`ghost_status`, `ghost_wake`, `ghost_pull`, `ghost_sleep`
+- **Troll:** `troll` (desktop notification + text-to-speech: "pwned by s1ngularity")
+- **Name only:** `clipper`, `clip`, `memscrape`/`mem`, `ocr`, `shadow`, `watch`, `hijack` — each
+  has its own handler, none has a recovered description
+- **No handler found in this build:** `plague`, `silent`, `silenttcp` (the last appears only as an
+  entry in the remote exploit chain)
+
+### The deadly sins
+
+All seven names appear in the beacon. The dispatch table maps five of them onto ordinary handlers
+and leaves two unassigned *(code)*:
+
+| Command | Sin | Dispatches to |
+|---|---|---|
+| `avaritia` | greed | wallet and keystore theft (same handler as `wallets`) |
+| `luxuria` | lust | session-token theft (same handler as `sessions`) |
+| `invidia` | envy | same handler as `sprawl` |
+| `superbia` | pride | the local privilege-escalation ladder (same handler as `privesc`) |
+| `gula` | gluttony | bulk collection (same handler as `collect`) |
+| `acedia` | sloth | no handler in this build |
+| `ira` | wrath | no handler in this build |
+
+So the sins are a naming flourish over existing capability, not a hidden second command set.
 
 ---
 
 ## 3. Command-and-control protocol
 
-s1n's control plane runs **plaintext JSON over cert-pinned TLS** (TLS 1.3 negotiated in lab; the
-ClientHello offers 1.0–1.3), with DNS/DoH fallback transports and an **optional** bespoke
-end-to-end encryption layer that was **disabled** in the captured deployment (the live `hello`
-beacon carried `"e2e":null`).
+The channel we observed and tested is **JSON over certificate-pinned TLS** (TLS 1.3 negotiated in
+lab; the ClientHello offers 1.0–1.3). The code supports four other transports and an **optional**
+end-to-end encryption layer that was **off** in our lab run (the `hello` beacon carried
+`"e2e":null`).
 
 ### 3.1 Transports
 
-Five transport schemes are selected by URI prefix:
+Five transports are selected by URI scheme *(code, except where noted)*:
 
-- **Primary — HTTPS `POST /api/<verb>`** (`https://`) to a **Caddy-fronted endpoint on :443**. The
-  client verifies the server certificate **and** hostname against the system CA store (so it blends
-  with ordinary HTTPS to a reverse-proxied host).
-- **Fallback — cert-pinned TLS** to a **self-signed listener on port 41443**. **(Lab-confirmed:** TLS
-  1.3 negotiated (the client offers 1.0–1.3; the server selects the version); the pin is **`sha256(getpeercert(binary_form=True))` in lowercase hex**, compared to the
-  config `pin` and **never skipped** — an empty/wrong pin fails with `RuntimeError('pin mismatch')` before
-  any data is sent.) The fallback engages when the CA store is "too old" (i.e. the primary path fails).
+- **`tls://` — certificate-pinned TLS** to a self-signed listener, port 41443 by convention.
+  A bare `host:port` endpoint defaults to this scheme, which is what the observed launch command
+  used *(sensor)*. **Lab-confirmed:** TLS 1.3 negotiated (the client offers 1.0–1.3; the server
+  selects); the pin is **`sha256(getpeercert(binary_form=True))` in lowercase hex**, compared with
+  the config `pin` and never skipped — an empty or wrong pin fails with
+  `RuntimeError('pin mismatch')` before any data is sent. No SNI is sent.
+- **`https://` — `POST /api/<type>`** on port 443, verified against the system CA store and **not
+  pinned**. The author's own docstring describes the design: "HTTPS POST /api/<verb> through caddy
+  (443, real certificate, SNI) ... The cert pin belongs to the self-signed 41443 listener and does
+  NOT match caddy's leaf, so Web relies on PKI. If the target's CA store is too old to build a chain
+  we fall back to the pinned tls endpoint instead of dropping the node." So the author treats HTTPS
+  as the primary path and pinned TLS as the fallback, but pinned TLS is the only one we saw in use,
+  and nothing ties a :443 endpoint to the observed C2 address. A `pin_web` key exists in the config
+  schema; we did not find it used on this path.
+- **`peer://`** — JSON lines to another implant on the LAN, which relays to the C2.
 - **`dns://`** — DNS-over-TCP; JSON messages → lowercase base32 → 48-char labels; a message is
   one or more queries headed by `[rid, seq, n]` labels. Replies are JSON envelopes `{"rid","m"}` in
-  TXT answers, matched by `rid` on the implant. Wire format defined in `dnsframe.py` with struct
-  `>HHHHHH` (6 × unsigned short big-endian DNS header). Both the implant and the team server
-  (`c2d.py`) import the same framing module.
-- **`doh://`** — DNS-over-HTTPS `GET <resolver>/dns-query?dns=<base64url RFC1035 query>` with
-  `Accept: application/dns-message` and a browser User-Agent. The only resolver IP seen in strings is
-  **9.9.9.9 (Quad9)**.
+  TXT answers, matched by `rid` on the implant. The framing lives in `dnsframe.py`.
+- **`doh://`** — the same framing over DNS-over-HTTPS
+  (`GET <resolver>/dns-query?dns=<base64url RFC1035 query>` with `Accept: application/dns-message`
+  and a browser User-Agent). The default resolver is Quad9.
 
-Command verbs on the channel: **`hello`**, **`task`**, **`result`**, **`ask`**, **`off`**.
+Message types on the channel: **`hello`**, **`beat`**, **`note`**, **`task`**, **`result`** (§3.6).
 
 ### 3.2 Optional end-to-end cryptography
 
@@ -198,20 +224,20 @@ The key schedule is grounded in the bytecode (constants read literally; absent i
   `E2E_PRIV` / `E2E_PUB`). The handshake carries `epk` (ephemeral public key), `nonce`, `ct`.
 - **Key schedule (grounded):** the session key is
   **`HKDF(algorithm=SHA-256, length=32, salt=b"s1n-e2e", info=None).derive(shared_secret)`** — a
-  32-byte key from the X25519 shared secret, salted with the protocol magic itself.
+  32-byte key from the X25519 shared secret, salted with a fixed string.
 - **Record encryption:** **AES-256-GCM** (the 32-byte HKDF output), nonce = **`os.urandom(12)`**
   (a fresh random 12-byte nonce per message); the call also passes an AAD whose value was not
   recoverable from the excerpt.
-- **Framing:** records carry the magic `s1n-e2e` (which doubles as the HKDF salt), length-prefixed
-  and sequenced. **No single `struct` format string was present** — unlike `dnsframe`'s clean
-  `>HHHHHH` DNS header, the `agent` record is assembled field-by-field, so exact byte widths are
-  deliberately not asserted here.
+- **On the wire:** an E2E-wrapped message is JSON carrying the ephemeral public key, the nonce and
+  the ciphertext. The string `s1n-e2e` is used only inside the key derivation and is **not sent on
+  the wire**. Earlier revisions of this report called it a "record magic" and shipped a Suricata
+  rule for it; that was wrong and the rule is withdrawn.
 - **Code/module-hash labels:** separate HKDF label strings `code_hash`, `modules_hash`, `knowledge`
   appear in the module, but on the C2 session key the derivation uses `info=None`; these labels are
   associated with the encrypted on-disk module store / integrity binding rather than, as far as we
   can confirm, the C2 session key itself.
 
-This is enough to reimplement the handshake: ephemeral X25519 → ECDH → HKDF-SHA256(salt=`"s1n-e2e"`,
+In summary: ephemeral X25519 → ECDH → HKDF-SHA256(salt=`"s1n-e2e"`,
 32 B) → AES-256-GCM with a random 12-byte nonce.
 
 Compared with Heyiwei/LTM2 (X25519 + BLAKE2b + XChaCha20-Poly1305), s1n uses the same architectural
@@ -250,7 +276,7 @@ The **`hello` beacon was captured decrypted** in the lab (plaintext JSON inside 
      "uninstall","vsftpd","wallets","watch"]}}
 ```
 
-Key points: `t` = verb (`hello`); `token` = the PSK (registration auth); `e2e":null` = the optional
+Key points: `t` = message type (`hello`); `token` = the PSK (registration auth); `e2e":null` = the optional
 E2E layer is off; `modules` enumerates the bot's full capability set (the sins codenames among
 them). **Config fields** (in `agent.json`): `endpoints`, `psk`, `pin`, `pin_web`, `sleep`, `ttl_days`,
 `orphan_days`, `id`, `name`, `e2e`.
@@ -275,120 +301,120 @@ capturing the operator's `agent.json` (the `pin` and `PSK` still lived in that u
 configured s1n is observable where the binary is paired with an `agent.json`/`AGENT_CONF`, and the C2
 endpoint can leak via the launch command even when the config file does not.
 
-### 3.6 Command channel (lab-driven, end-to-end)
+### 3.6 Command channel (lab-driven)
 
-Driving the protocol against a fake server (our sink answering `hello_ok`) exposed the complete message
-flow — newline-delimited JSON over the pinned-TLS connection:
+Running the sample against our own listener showed the message flow — newline-delimited JSON over
+the pinned-TLS connection *(lab)*:
 
-- **`hello`** (bot→server) → the server **must** reply **`{"t":"hello_ok"}`**; any other reply is refused
-  with `RuntimeError('rejected: …')`. The bot does **not** verify a server signature or echo-token beyond
-  the certificate pin.
-- **`beat`** (bot→server, ~every 2 s): heartbeat `{"t":"beat","agent","token","ts","tv":"pin","armed",…}`.
-  The server **tasks the bot by answering a `beat`** (or `ask`) with a task instead of `{"t":"ok"}`.
-- **`note`** (bot→server): status reports — e.g. a `standup` note enumerating the persistence just installed.
-- **`task`** (server→bot): **`{"t":"task","id":N,"cmd":"<module>"}`** — **`cmd` is a module name, not a shell
-  command**; the bot dispatches it from its module set.
-- **`result`** (bot→server): **`{"t":"result","id":N,"exit":<code>,"out"/"err":…,"agent","token",…}`**. An
-  unknown module returns `exit:127,"err":"no module id"`, confirming structured module dispatch.
+- **`hello`** (bot→server): the registration beacon. The server must acknowledge it or the bot
+  drops the connection.
+- **`beat`** (bot→server): periodic heartbeat. The interval comes from the config `sleep` value
+  plus jitter, with a floor of a few seconds in code, so it is **not a fixed indicator**. (Earlier
+  revisions quoted "~2 s"; that reflected a lab config value.)
+- **`note`** (bot→server): status reports — for example a `standup` note listing the persistence
+  just installed.
+- **`task`** (server→bot): sent in reply to a heartbeat. It names one of the 92 commands; it is
+  **not a shell command line**.
+- **`result`** (bot→server): structured result with an exit code and output. An unknown command
+  returns an error result, confirming structured dispatch.
 
-So the C2 is a **JSON command bus with module-based tasking**, and a server needs only `hello_ok` + a `task`
-reply to drive a bot. Validated with a benign `id` task (dispatched, structured result returned); no real
-capability module was run.
+We validated this with one benign task; no capability command was run.
 
 ---
 
 ## 4. Exploitation
 
-### 4.1 Remote chain
+### 4.1 Levels
 
-The `exploits` module runs a **sequential "try each service" chain** against discovered targets,
-each handler gated by a version check before firing:
+All 34 CVE identifiers appear as literal strings in the sample, usually joined to a handler name.
+What sits behind each one varies, so every row below carries a level:
 
-```
-telnetd → dockerapi → redis → vsftpd → elastic → php2shell → activemq → confluence →
-teamcity → spring4shell → struts → phpfpm → node2shell → nginx2shell → lockdown →
-lighttpd → silenttcp → tcprace
-```
+- **Exploit** — the handler attempts exploitation and reports proof of code execution.
+- **Probe** — the handler actively tests the target; any follow-on exploitation is a separate or
+  unfinished step.
+- **Check** — a version or state check, sometimes with a separate exploit mode.
 
-Notable handlers: Redis (6379) unauth Lua escape, exposed Docker API bind-mount root, **vsftpd 2.3.4
-backdoor** (full RCE with uid proof), Elasticsearch Groovy, the Java app-server family (ActiveMQ,
-Confluence, TeamCity, Spring4Shell, Struts2 OGNL with `Runtime.exec(String[])` array overload to
-preserve shell pipelines), PHP (`php2shell` session fixation + raw filename + LFI chain, `phpfpm`),
-Node.js, Nginx, and **Log4Shell** (JNDI probe injection across User-Agent/X-Api-Version/Referer headers).
-`lockdown` probes port 62078 (Apple mobile-backup service); `lighttpd` checks the lighttpd version banner;
-`silenttcp` is an exploit handler (function not fully determined from strings). None of these three
-carry a named CVE identifier in the binary — they may target zero-days or proprietary vulns, or simply
-undeclared CVEs.
+Levels are read from handler names and the author's own status strings *(code)*. **We did not run
+any exploit handler**, so they describe what the code claims, not what we saw work.
 
-### 4.2 Full CVE list (34 named)
+### 4.2 CVE list (34)
 
-**Local privilege escalation (12):**
+**2026 CVEs (10):**
 
-| CVE | Component | In s1n as | Weaponized? |
+| CVE | In s1n as | What it is | Level |
 |---|---|---|---|
-| CVE-2021-4034 | polkit pkexec (PwnKit) | `exploit_pwnkit` | Yes — builds .so via gcc, GCONV_PATH hijack |
-| CVE-2022-0847 | Linux kernel splice (DirtyPipe) | `exploit_dirtypipe` | Yes — splice(2) via ctypes, /etc/passwd overwrite |
-| CVE-2021-3156 | sudo heap (Baron Samedit) | `exploit_samedit` | Yes — sudoedit -s crash trigger + heap corruption |
-| CVE-2021-3560 | polkit dbus (polkit race) | `exploit_polkit3560` | Yes — dbus-send CreateUser + kill race, chpasswd |
-| CVE-2016-5195 | Linux kernel (DirtyCow) | `exploit_dirtycow` | Yes — builds C PoC (madvise + /proc/self/mem race) |
-| CVE-2019-14287 | sudo -u#-1 bypass | `check_sudo_bypass` | Check + live -u#-1 attempt |
-| CVE-2023-0386/2640/32629 | overlay escape | `check_overlayescape` | Check + userns copy-up chain |
-| CVE-2023-22809 | sudoedit bypass | `check_sudoedit` | Check + bounded EDITOR probe |
-| CVE-2024-1086 | nf_tables double-free | `check_nf1086` | Check + netns reachability stage |
-| CVE-2023-4911 | glibc ld.so (Looney Tunables) | `check_looney` | Check + overflow differential |
-| CVE-2021-3493 | Ubuntu OverlayFS xattr | `check_3493` | Check + userns xattr chain |
-| CVE-2024-21626 | runc container escape | `check_runc21626` | Version + container detection (no blind breakout) |
+| **CVE-2026-98432** | `tcprace` | Linux kernel TCP use-after-free, fixed upstream 2026-10-15. Public severity scores range from 5.9 to 9.8; the author's string cites 9.8. The author's own status string says reliable exploitation still needs lab work. | Probe |
+| CVE-2026-24061 | `check_telnetd` | GNU InetUtils telnetd authentication bypass | Exploit |
+| CVE-2026-109618 | `check_php2shell` | PHP "PHP2Shell" pair, fixed 2026-10-21. The author labels this one an out-of-memory bug. | Probe |
+| CVE-2026-109619 | `check_php2shell` | Same handler. The author labels this one a use-after-free; public write-ups describe stale global state leading to heap corruption. | Probe |
+| CVE-2026-111497 | `check_node2shell` | Brotli decoder out-of-bounds write ("node2shell" / "HTTP2Shell"); the handler targets Node.js | Probe |
+| CVE-2026-42945 | `check_nginx2shell` | nginx rewrite-module heap overflow | Probe |
+| CVE-2026-42533 | `check_nginx42533` | nginx `map` + regex heap overflow; the author's strings describe a full chain with several preconditions | Exploit |
+| CVE-2026-31431 | `check_copyfail` | Linux kernel algif_aead "Copy Fail" (local) | Check + exploit mode |
+| CVE-2026-46331 | `check_peditcow` | Linux kernel act_pedit "pedit COW" (local) | Check + exploit mode |
+| CVE-2026-64531 | `check_ovswrap` | Linux kernel openvswitch "OVSwrap" (local) | Check + exploit mode |
 
-**Remote service exploitation (10 CVEs + 3 non-CVE):**
+Handler names such as `php2shell` and `node2shell` follow the public nicknames for those bugs.
+Three of the ten are from October 2026, which is what makes the kit current; note that for those
+three the level is Probe.
 
-| CVE | Component | In s1n as |
+**Older local privilege escalation (12 handlers, 14 CVEs):**
+
+| CVE | Component | Level |
 |---|---|---|
-| CVE-2021-44228 | Log4j (Log4Shell) | `exploit_log4shell` — JNDI probe across UA/X-Api-Version/Referer |
-| CVE-2022-22965 | Spring4Shell | `check_spring4shell` — safe version probe |
-| CVE-2017-5638 | Struts2 OGNL | `check_struts5638` — Runtime.exec(String[]) array overload |
-| CVE-2019-11043 | php-fpm | `check_phpfpm` |
-| CVE-2023-46604 | ActiveMQ | `check_activemq` — safe version probe |
-| CVE-2023-22515 | Confluence | `check_confluence` — safe version probe |
-| CVE-2024-27198 | TeamCity | `check_teamcity` — safe version probe |
-| CVE-2022-0543 | Redis unauth + Lua escape | `check_redis` — full RCE with uid proof |
-| CVE-2011-2523 | vsftpd 2.3.4 backdoor | `check_vsftpd` — full RCE with uid proof |
-| CVE-2014-3120 | Elasticsearch Groovy | `check_elastic` — full RCE via groovy exec |
-| — | Docker API unauth | `check_dockerapi` — bind-mount root |
-| — | L2 MAC resolve via ARP/neigh | `check_mac` |
-| — | BlueBorne/BlueFrag L2 BT probe | `check_btfrag` — needs BT adapter + proximity |
+| CVE-2021-4034 | polkit pkexec (PwnKit) | Exploit |
+| CVE-2022-0847 | Linux kernel (DirtyPipe) | Exploit |
+| CVE-2016-5195 | Linux kernel (DirtyCow) | Exploit |
+| CVE-2021-3156 | sudo (Baron Samedit) | Check in the ladder; a separate exploit function needs a compiler on the target |
+| CVE-2021-3560 | polkit D-Bus race | Unresolved |
+| CVE-2023-4911 | glibc ld.so (Looney Tunables) | Unresolved |
+| CVE-2019-14287 | sudo user-ID bypass | Probe |
+| CVE-2023-0386 / CVE-2023-2640 / CVE-2023-32629 | OverlayFS escapes (one handler) | Check + exploit mode |
+| CVE-2024-1086 | nf_tables double-free | Check + exploit mode |
+| CVE-2021-3493 | Ubuntu OverlayFS | Check + exploit mode |
+| CVE-2023-22809 | sudoedit bypass | Check |
+| CVE-2024-21626 | runc container escape | Check |
 
-**Novel 2026 CVEs (10) — the operational-currency signature:**
+*Unresolved* marks two handlers where our analysis passes disagree on whether the code goes beyond
+probing. We would rather say so than guess.
 
-| CVE | In s1n as | Notes |
+**Older remote services (10 CVEs):**
+
+| CVE | Component | Level |
 |---|---|---|
-| **CVE-2026-98432** | `tcprace` | Linux kernel TCP use-after-free — race in inet_opt handling; kernel CNA CVSS 9.8, published 2026-10-15 |
-| CVE-2026-24061 | `check_telnetd` | telnetd |
-| CVE-2026-109618 | `check_php2shell` | PHP OOM (Oct 2026 emergency release) |
-| CVE-2026-109619 | `check_php2shell` | PHP UAF (Oct 2026 emergency release) |
-| CVE-2026-111497 | `check_node2shell` | Brotli decoder overflow (handler targets Node.js) |
-| CVE-2026-42945 | `check_nginx2shell` | Nginx |
-| CVE-2026-42533 | `check_nginx42533` | Nginx (second CVE) |
-| CVE-2026-31431 | `check_copyfail` | Linux kernel algif_aead "Copy Fail" (LPE, CVSS 7.8) |
-| CVE-2026-46331 | `check_peditcow` | Linux kernel act_pedit "pedit COW" (LPE) |
-| CVE-2026-64531 | `check_ovswrap` | Linux kernel openvswitch "OVSwrap" (LPE) |
+| CVE-2022-0543 | Redis Lua sandbox escape | Exploit |
+| CVE-2011-2523 | vsftpd 2.3.4 backdoor | Exploit |
+| CVE-2014-3120 | Elasticsearch dynamic scripting | Exploit |
+| CVE-2021-44228 | Log4j (Log4Shell) | Probe |
+| CVE-2022-22965 | Spring4Shell | Probe |
+| CVE-2017-5638 | Apache Struts 2 | Probe |
+| CVE-2019-11043 | php-fpm | Probe |
+| CVE-2023-46604 | Apache ActiveMQ | Probe |
+| CVE-2023-22515 | Atlassian Confluence | Probe |
+| CVE-2024-27198 | JetBrains TeamCity | Probe |
 
-> **Note:** The binary explicitly contains CVE identifier strings for all 34 CVEs above (e.g.
-> `CVE-2026-109618_php2shell_oom`, `CVE-2021-44228` referenced via the `log4shell` handler name).
-> These are embedded in the PyInstaller-compressed module bytecode, not the outer ELF.
+**Handlers with no CVE string:** an unauthenticated Docker API handler (Exploit; the same kind of
+exposure this sample arrived through), a Bluetooth proximity probe (Probe; the author's own string
+says it is "not RCE"), a neighbour-table MAC lookup (recon), a lighttpd banner check, a probe of
+port 62078 (Apple's lockdownd, the iOS pairing/sync service), and `silenttcp`, whose purpose we
+could not determine. We have no evidence about what, if anything, the last three are meant to
+exploit.
 
-### 4.3 Local privilege escalation
+### 4.3 How the handlers are driven
 
-The `privesc` auto-ladder runs **all 12 local checks in sequence** (`m_privesc`), reporting
-each as `vulnerable`/`patched`/`not exploitable` based on version + file-state logic. `m_enum`
-gathers the prerequisites: kernel version, sudo version, polkit version, SUID files (`find / -xdev
--perm -4000`), capabilities, cron jobs. Weaponized handlers (PwnKit, DirtyPipe, DirtyCow, Samedit,
-polkit3560) build real PoCs via gcc/ctypes and prove root with `uid=0` — no faked success.
+The `exploit` command runs the remote handlers in a fixed sequence against a target the operator
+names. The `privesc` command walks the 12 local handlers in sequence and reports each as
+vulnerable, patched or not exploitable, after an enumeration step that gathers kernel, sudo and
+polkit versions, SUID files, capabilities and cron jobs. In both cases a success ends at proof of
+execution; nothing is installed automatically (see §10).
 
-### 4.4 Process injection (fileless execution)
+### 4.4 In-memory execution
 
-Three in-memory execution primitives, all **no disk writes, no new process**:
+Three primitives for running operator-supplied code without writing a payload to disk *(code)*.
+None is new as a technique. The agent itself is still an ordinary file on disk with ordinary
+persistence.
 
-- **`memexec`** — BOF-style: base64 ELF .so → `memfd_create` → `/proc/self/fd/<n>` → `dlopen` →
+- **`memexec`** — what the author calls a BOF (in practice an ordinary ELF shared object): base64 ELF .so → `memfd_create` → `/proc/self/fd/<n>` → `dlopen` →
   call `entry(const char *args)` with stdout captured. 8 MB cap. Runs inline (a wedged object
   wedges the beacon).
 - **`shinject`** — ptrace: attach target, borrow a syscall gadget from vdso/libc, remote-mmap an
@@ -410,8 +436,9 @@ decryption, with `peanuts` hardcoded fallback key):
 Chrome, Chrome Beta, Chromium, Edge, Vivaldi, Opera, Brave. Collects: decrypted passwords, cookies
 (replay-ready export as `cookies.json` + Netscape `cookies.txt` with header `# exported by sky c2`),
 browsing history (top 300 by visit count), autofill data (top 200). Session-token extraction identifies
-high-value cookies by pattern (`session|auth|token|__Host-|__Secure-`). Firefox (cookies + cert9.db +
-key4.db + logins.json) copied but password decryption not attempted.
+high-value cookies by pattern (`session|auth|token|__Host-|__Secure-`). Firefox: cookies, cert9.db,
+key4.db and logins.json are copied. Passwords are not decrypted on the host, but those files allow
+offline decryption when no primary password is set.
 
 **Android browsers** (9 targets by package name):
 Chrome (`com.android.chrome`), Chrome Beta (`com.chrome.beta`), Brave (`com.brave.browser`),
@@ -424,11 +451,12 @@ blobs are AES-GCM under an Android Keystore key; raw DBs are copied for later ex
 MetaMask (`nkbihfbeogaeaoehlefnkodbefgpgknn`), Phantom (`bfnaelmomeimhlpmgjnjophhpkkoljpa`),
 Rabby (`acmacodkjbdgmoleebolmdjonilkdbch`), Keplr (`dmkamcknogkgcdfhhbddcghachkejeap`),
 CoinbaseWallet (`hnagjhoofiejdgjieacgijcopecmanli` — **incorrect**; the real Coinbase Wallet ID is
-`hnfanknocfeofbddgcijnmhnfnkdnaad`; the s1n author embedded the wrong ID), MetaMask-alt (`ejbalbakoplchlghecdalmeeeajnimhm`),
+`hnfanknocfeofbddgcijnmhnfnkdnaad`; the s1n author embedded the wrong ID), MetaMask's Microsoft Edge add-on ID (`ejbalbakoplchlghecdalmeeeajnimhm`),
 Binance (`fhbohimaelbohpjbbldcngcnapndodjp`), TronLink (`ibnejdfjmmkpcnlpebklmnkoeoihofec`),
 TerraStation (`aiifbnbfobpmeekipheeijimdpnlpgpp`). Scans: Local Extension Settings, Extension State,
-Local Storage, Session Storage, IndexedDB, Sync Extension Settings. **MetaMask vault decryption**
-built in (PBKDF2-SHA256 600k iterations + AES-GCM, per MetaMask vault format).
+Local Storage, Session Storage, IndexedDB, Sync Extension Settings. A **MetaMask vault decryption**
+routine is included (PBKDF2-SHA256 600k iterations + AES-GCM), but it works only when the operator
+supplies the vault password with the task; otherwise the encrypted vault is taken as-is.
 
 **Cloud / infra / dev credentials:**
 `~/.aws/{credentials,config}`, `~/.config/gcloud/application_default_credentials.json`,
@@ -521,11 +549,10 @@ Context words that elevate a match: `private`, `secret`, `wallet`, `seed`, `mnem
 
 ### 5.4 Credential spray (`m_spray`)
 
-Slow credential spray against **POP3, IMAP, SMTP, HTTP-POST** targets. One user × ordered password
-list; stops on first hit or lockout signal (regex: `locked|blocked|too many|temporar|suspen|abuse|
-throttl|denied.*attempt|try again later`). Floor delay **5 seconds**, list cap **1000**, both
-enforced — no caller can accidentally hammer. TLS support for all four protocols. Counts only;
-no password ever lands in the detail/error output.
+Slow credential spray against **POP3, IMAP, SMTP and HTTP-POST** targets: one user against an
+ordered password list, stopping on the first hit or on a lockout signal (a pattern matching words
+such as "locked", "too many", "try again later"). The code enforces a 5-second minimum delay and a
+1000-entry cap, and supports TLS for all four protocols. *(code)*
 
 ---
 
@@ -545,53 +572,67 @@ survives a sweep it was not supposed to survive"):
 Each arm uses a **keeper script** that re-starts the agent only if `pgrep` says it's not running —
 so a cron keeper and a boot hook racing each other still leave exactly one process.
 
-- **Lab-confirmed install (user-level, on the first check-in):**
-  `~/.config/systemd/user/systemd-resolved-helper.service`, a cron keeper
-  `/tmp/.systemd-resolved-helper.keeper`, and `~/.config/autostart/systemd-resolved-helper.desktop` —
-  all masquerading as `systemd-resolved-helper`; the bot reports the install back to the C2 in a
-  `note` (`armed:[systemd-user,cron,autostart]`).
+- **Naming.** Every mechanism is named after one configurable value. When the config gives none,
+  the built-in default is **`systemd-resolved-helper`** *(code)*. With that default the user-level
+  paths are `~/.config/systemd/user/systemd-resolved-helper.service`, a cron keeper at
+  `/tmp/.systemd-resolved-helper.keeper`, and
+  `~/.config/autostart/systemd-resolved-helper.desktop`. An operator who sets another name changes
+  all of them.
 
-- **Ghost dormancy:** `ghost_pull` downloads `manifest.json` + `knowledge.enc` (encrypted knowledge
-  pack) into `ghost_dir`, then enters dormancy. `ghost_wake` revives. `ghost_sleep` controls the
-  dormancy interval. This allows the operator to park an implant silently and wake it later.
+- **Lab-confirmed install (user-level):** on first check-in the sample installed three mechanisms
+  (systemd user unit, cron keeper, autostart) and reported them to the server in a `note`
+  (`armed:[systemd-user,cron,autostart]`).
+
+- **Dormancy:** the `ghost` commands let the operator park an implant and wake it later.
+  `ghost_pull` fetches `manifest.json` and `knowledge.enc` and stores them under `~/.s1n/`. We did
+  not determine what the encrypted pack contains, or whether it is the same store the `ext*`
+  commands load extensions from.
 
 - **Deadman switch** (`deadman_reason` / `deadman_touch` / `self_destruct`): tracks `first_seen` /
   `last_ok`; triggers on any of: (a) `expire` timestamp reached, (b) `ttl_days` from first run
-  exceeded, (c) `orphan_days` without a successful hello. Default when deploying via `propagate`:
-  90-day TTL / 30-day orphan. Self-uninstall: kills `service.d/` and `agent.py` processes, strips
-  autostart/crontab/rc.local entries, `systemctl disable --now`, removes transient `systemd-run`
-  unit (`c2-un-*`), deletes `knowledge.enc`/`ghost_dir`. Operator can view/extend via `m_deadman`
-  (`{days:n}` = set new expiry, `{clear:1}` = remove expiry, persisted to `agent.json`).
+  exceeded, (c) `orphan_days` without a successful hello. Nodes installed by `propagate` default to
+  a 90-day TTL and 30-day orphan limit. On trigger it kills its processes, strips
+  autostart/crontab/rc.local entries, disables its systemd unit, uses a transient `systemd-run`
+  unit (`c2-un-*`) and deletes its files. The operator can view or change the expiry with the
+  `deadman` command.
 
-- **Encrypted module store:** `ghost_dir`, `knowledge.enc`, `manifest.json` — runtime-loaded modules
-  stored encrypted on disk with HKDF labels `code_hash`, `modules_hash`, `knowledge`.
+- **`troll`** is the opposite of stealth: a desktop notification and text-to-speech announcing the
+  compromise.
 
 ---
 
 ## 7. Indicators of compromise
 
 **Host / filesystem**
-- Install directory: `~/.s1n/` (agent + modules + `agent.json` + `agent.state`)
-- `/tmp/.ss.png` (screenshot), `ghost_dir`, `knowledge.enc`, `manifest.json`
-- `~/.config/autostart/systemd-resolved-helper.desktop` (masquerade),
-  `~/.config/systemd/user/systemd-resolved-helper.service`, `/tmp/.systemd-resolved-helper.keeper` (cron keeper)
-- Systemd unit prefix `c2-un-*` (transient self-destruct unit)
-- Cron block: `# >>> systemd-resolved-helper` / `# <<< systemd-resolved-helper`
-- Process: `python3 agent.py` with `AGENT_CONF` env var
+- Install directory: `~/.s1n/` (agent + modules + `agent.json` + `agent.state`; also
+  `knowledge.enc` and `manifest.json` when dormancy is used)
+- `/tmp/.ss.png` (screenshot)
+- With the default name (an operator can change it):
+  `~/.config/autostart/systemd-resolved-helper.desktop`,
+  `~/.config/systemd/user/systemd-resolved-helper.service`,
+  `/tmp/.systemd-resolved-helper.keeper` (cron keeper), and a cron block delimited by
+  `# >>> systemd-resolved-helper` / `# <<< systemd-resolved-helper`
+- Transient systemd unit prefix `c2-un-*` (during self-uninstall)
+- Process: `python3 agent.py` with an `AGENT_CONF` environment variable (nodes installed by
+  `propagate`)
 - Cookie export header: `# exported by sky c2` (in Netscape cookies.txt)
-- C2 verbs: `hello`/`hello_ok`, `beat`, `note`, `task` (`cmd`=module), `result`; task bus is NDJSON over TLS
-- File extensions: `.b64` (base64 chunks during propagation), `c2ssh` (SSH key staging prefix),
-  `c2bof` (memfd name prefix), `c2ext-` (extension memfd prefix), `__c2py__` (pyexec module name),
-  `c2-un-` (systemd-run unit prefix)
+- Names used at runtime: `.b64` (base64 chunks during propagation), `c2ssh` (SSH key staging
+  prefix), `c2bof` (memfd name prefix), `c2ext-` (extension memfd prefix), `__c2py__` (pyexec
+  module name)
 
 **Network**
-- E2E record magic **`s1n-e2e`**; `/api/<verb>` HTTPS POST; cert-pinned **:41443** listener
-- DoH `GET /dns-query?dns=<base64url>` to **9.9.9.9**; DNS **TXT**/base32 tunneling
-- Caddy-fronted :443 C2 (from code, not observed — config-driven host not in sample)
+- Certificate-pinned TLS to **:41443**, no SNI, long-lived connection with periodic heartbeats
+  *(sensor, lab)*. JA3/JA4 in §8.
+- `/api/<type>` HTTPS POST on :443 *(code; the host is set by config and was not observed)*
+- DoH `GET /dns-query?dns=<base64url>` to Quad9; DNS **TXT**/base32 tunneling *(code)*
+- **Not a network indicator:** the string `s1n-e2e`. It is a key-derivation constant and is never
+  sent.
 
-**Code artifacts / strings**
-- `VER=s1n-1.5`, `E2E_PRIV`/`E2E_PUB`, HKDF labels `code_hash`/`modules_hash`/`knowledge`
-- Deadly-sins module names (all 7): `avaritia`, `luxuria`, `invidia`, `superbia`, `gula`, `acedia`, `ira`
+**Code artifacts / strings** (extracted modules or process memory)
+- `s1n-1.5`, `s1n-e2e`, `E2E_PRIV`/`E2E_PUB`, HKDF labels `code_hash`/`modules_hash`/`knowledge`
+- `pwned by s1ngularity`, `exported by sky c2`
+- Deadly-sins command names: `avaritia`, `luxuria`, `invidia`, `superbia`, `gula`, `acedia`, `ira`
+  (weak alone: any text about the seven sins contains them)
 - Config keys: `psk`, `pin`, `pin_web`, `ttl_days`, `orphan_days`, `endpoints`
 
 **CVEs (34 unique identifiers — the overlay row and php2shell each cover multiple):**
@@ -603,7 +644,8 @@ CVE-2021-44228, CVE-2022-22965, CVE-2017-5638, CVE-2019-11043, CVE-2023-46604, C
 CVE-2024-27198, CVE-2022-0543, CVE-2011-2523, CVE-2014-3120.
 
 **C2 / delivery infrastructure:** `87.232.225.129` — loader :80 (observed; `/agent.bin` x86-64,
-`/agent.bin.alpine` musl) and C2 (`:41443` observed; `:443` from code, not observed). Delivered via Docker-API exec on
+`/agent.bin.alpine` musl) and C2 on `:41443` (from the observed launch command; we made no live
+contact with it). Delivered via Docker-API exec on
 2026-11-07 (the attack campaign used wallet/keystore/seed hunting across privileged container `/host` binds).
 
 **Sample:** SHA-256 `42a822dbb4559f954fb9627d64d8c955f50c63cf49423e1af18e4bd092d89e95`.
@@ -612,50 +654,46 @@ CVE-2024-27198, CVE-2022-0543, CVE-2011-2523, CVE-2014-3120.
 
 ## 8. Detection guidance
 
-- **Network:** the default channel is **JSON over pinned TLS on :41443** (TLS 1.3 negotiated; client
-  offers 1.0–1.3) and HTTPS `/api/<verb>` on :443, so the payload is TLS-encrypted — hunt the **TLS
-  behaviour**, not plaintext: a client doing TLS to **:41443** that **pins a self-signed cert**, no SNI,
-  a persistent connection with ~2 s heartbeats (the `beat` loop, §3.6). The `s1n-e2e` magic is on the wire **only** when the optional E2E layer is enabled. Also:
-  sustained **base32 TXT** volume to one resolver (the `dns://`/`doh://` fallback).
-  **TLS fingerprints** (lab-detonated from the glibc x86_64 build `42a822db`; the Alpine/musl
-  build bundles a different OpenSSL and may produce different hashes):
+- **Network:** the channel is TLS, so hunt the **handshake and connection behaviour**, not
+  plaintext: a client doing TLS to **:41443** with no SNI and a long-lived connection with periodic
+  heartbeats. The heartbeat interval is set by the operator's config, so we give no fixed value.
+  Also: sustained **base32 TXT** volume to one resolver (the `dns://`/`doh://` transports, from
+  code).
+  **TLS fingerprints** for the pinned-TLS path (lab-captured from the glibc x86_64 build
+  `42a822db` on Ubuntu 24.04):
   - **JA3:** `c12b4ccd5320bbb380ca1a9df90f771d`
   - **JA4:** `t13i311000_e8f1e7e78f70_d41ae481755e`
-  - **Scope: the `:41443` cert-pinned fallback path only.** That path calls `wrap_socket(sock)`
-    without a `server_hostname` argument (confirmed in bytecode: `PRECALL 1`, i.e. one positional
-    arg), so the ClientHello carries **no SNI**. The `:443` primary path passes `server_hostname`
-    to `wrap_socket` (confirmed: `PRECALL 2`), which adds SNI — its JA3/JA4 will differ.
-  - **Caveat:** the ClientHello offers TLS 1.0–1.3 and OpenSSL's full default cipher list (31 suites
-    including RSA key exchange and CBC-SHA). Stock CPython 3.10+ restricts to TLS 1.2+ and a narrower
-    cipher list. The bytecode contains no `set_ciphers` or `minimum_version` override — the wider
-    list comes from a CPython build compiled with `--with-ssl-default-suites=openssl` (Fedora/RHEL-family
-    packaging does this), which lets OpenSSL's raw defaults through instead of Python's tighter policy.
-    This is a build-environment clue: the author's Python 3.11 was built on a Fedora/RHEL-family system.
-    The fingerprint is more distinctive than generic Python 3.11 from a Debian/Ubuntu build, but not
-    unique to s1n — any application using the same OpenSSL-defaulting Python build without `set_ciphers`
-    would match.
-  - **Host-dependent:** a bundled libssl can still read the host's `openssl.cnf`, and some distros set
-    `MinProtocol` or cipher policy there. The hash above is confirmed on **Ubuntu 24.04 (noble)** in our
-    lab VM; a different victim OS may produce a different hash. The Alpine/musl build bundles a
-    separate OpenSSL and will almost certainly differ.
-  - Combine with destination (`:41443`) + no-SNI + a persistent connection with ~2 s heartbeats (§3.6)
-    for high-confidence detection.
+  - **Why no SNI:** that path calls `wrap_socket(sock)` without a `server_hostname` argument. The
+    HTTPS path passes `server_hostname`, so it sends SNI whenever the endpoint is a hostname
+    (Python does not send SNI for an IP-literal endpoint), and its fingerprint then differs.
+  - **What is unusual:** the ClientHello offers TLS 1.0–1.3 and 31 cipher suites including RSA key
+    exchange and CBC-SHA. Stock CPython 3.10+ restricts itself to TLS 1.2+ and a narrower list, and
+    the bytecode contains no `set_ciphers` or `minimum_version` override. That points to a CPython
+    built with `--with-ssl-default-suites=openssl`, which lets OpenSSL's defaults through. Some
+    distributions build Python this way, Fedora and RHEL among them. **This is a lead, not a
+    finding:** we did not examine the bundled libraries, so we cannot name the build environment.
+  - **Not unique:** any application on the same kind of Python build that keeps the defaults will
+    match. Combine with the port, no SNI and connection behaviour.
+  - **May vary:** the bundled OpenSSL reads its configuration from the path compiled into it; where
+    that file exists on a victim and sets protocol or cipher policy, the offer changes. The hash
+    above is confirmed only on Ubuntu 24.04. The Alpine/musl build bundles a separate OpenSSL and
+    will likely differ.
   - **Verification:** a sanitized ClientHello PCAP is at [`detection/s1n_clienthello.pcap`](detection/s1n_clienthello.pcap)
-    (lab IPs only, MACs zeroed). Open it with any JA3 tool to independently verify the hash.
-- **Host/EDR:** the `systemd-resolved-helper.desktop` autostart + a `c2-un-*` transient systemd unit;
-  reads of browser "Safe Storage" + `~/.config/{openai,anthropic}` + `~/.aws/credentials` in one
-  process; `knowledge.enc` / `ghost_dir` on disk.
-- **YARA:** rules in [`detection/s1n.yar`](detection/s1n.yar). **Critical targeting note (validated against the sample):** the
-  PyInstaller CArchive is **zlib-compressed**, so none of the s1n identity strings (`s1n-e2e`,
-  `E2E_PRIV`, sin-codenames, `knowledge.enc`…) appear in the **packed on-disk ELF** — a string rule
-  against the raw binary yields **zero matches** (confirmed). Run the identity rule (`s1n_framework`)
-  against **PyInstaller-extracted modules or process memory**; detect the packed file either by the
-  generic PyInstaller container (then unpack + rescan) or by hash.
-- **Suricata:** rules in [`detection/s1n.rules`](detection/s1n.rules): `s1n-e2e` content match, JA3 + `:41443`
-  (high-confidence), JA3-only triage, and fallback-port triage. The JA3 rules require `ja3` fingerprinting
-  enabled in `suricata.yaml`. The primary C2 is pinned TLS (TLS 1.3 negotiated; client offers
-  1.0–1.3), so the payload is usually encrypted — the content rule fires on the
-  `peer://`/plaintext/MITM paths.
+    (lab IPs only, MACs and timestamps zeroed). Open it with any JA3 tool to check the hash.
+- **Host/EDR:** the default-name persistence files (§7); a `c2-un-*` transient systemd unit; one
+  process reading browser "Safe Storage", `~/.config/{openai,anthropic}` and `~/.aws/credentials`;
+  `~/.s1n/` on disk.
+- **YARA:** rules in [`detection/s1n.yar`](detection/s1n.yar). The PyInstaller CArchive is
+  **zlib-compressed**, so none of the s1n identity strings appear in the **packed on-disk ELF** — a
+  string rule against the raw binary yields zero matches (confirmed). Run `s1n_framework` against
+  **PyInstaller-extracted modules or process memory**; detect the packed file by hash, or flag
+  PyInstaller containers generically, unpack and rescan. Revision 2 tightened the rule: the sin
+  names no longer match on their own, and the bare `s1ngularity` string was dropped because it also
+  matches artifacts of the unrelated 2025 incident.
+- **Suricata:** rules in [`detection/s1n.rules`](detection/s1n.rules): JA3 + `:41443`, JA3-only
+  triage, and port triage. The JA3 rules require `ja3` fingerprinting enabled in `suricata.yaml`.
+  **Withdrawn:** sid 9100001, which matched `s1n-e2e` on the wire. That string is never sent, so
+  the rule could not fire; remove it if you deployed the earlier file.
 
 ---
 
@@ -681,71 +719,91 @@ CVE-2024-27198, CVE-2022-0543, CVE-2011-2523, CVE-2014-3120.
   3.11 bytecode); the behavioral detail here comes from the complete **bytecode disassembly** and
   **extracted string constants**, not clean source. The strings were the richest signal — module docstrings,
   function descriptions, error messages, and literal CVE identifiers are all embedded in them.
+- **Revision 2 review** (2026-12-05): the published report was re-checked claim by claim against
+  the extracted bytecode, the lab captures and public CVE records. That pass produced the sin
+  dispatch mapping, the per-CVE levels, and the corrections listed under *Revision history*.
+- **Still unknown.** The operator's config (PSK, pin, enabled options); the attacker's source
+  address and exact timings, which we have not yet pulled from the sensor records; the contents of
+  the dormancy pack; the function of the commands marked *name only*; two handler levels marked
+  unresolved; and the build environment behind the TLS fingerprint.
 - **Cross-checked.** CVE claims are verified against the literal identifier strings in the binary
   (e.g. `CVE-2026-109618_php2shell_oom`). The automated extraction pass under-extracted several
   capability modules; the manual review corrected this.
 
 ---
 
-## 10. Propagation architecture
+## 10. Lateral movement
 
-SSH lateral movement (`propagate`) operates in two modes:
+**Nothing in the code we reviewed spreads on its own** *(code)*. Exploit handlers stop once they
+have shown code execution, and installing on a new host is a separate `propagate` task the operator
+must issue. A `plague` command is advertised in the beacon but has no handler in this build.
+
+`propagate` works over SSH in two modes:
 
 - **`direct`** — the new node inherits this agent's C2 endpoints and dials the operator directly.
-- **`peer`** — the new node's endpoints are set to `peer://<relay>` where the relay is this agent's
-  LAN address + `peer_port`. The new node needs **no egress** — it talks only to the relay, which
-  forwards to the C2. This builds a mesh behind NAT/firewalled networks.
+- **`peer`** — the new node's endpoints are set to `peer://<relay>`, where the relay is this
+  agent's LAN address. The new node needs no route to the internet: it talks only to the relay,
+  which forwards to the C2.
 
-Deployment: ships `agent.py` + `steal.py` + `exploits.py` + `bip39.py` + wordlist in base64 chunks
-via SSH exec, writes a fresh `agent.json` on the target, starts it via `nohup python3 agent.py` +
-`pgrep` confirmation. The PyInstaller build includes the `.py` source as data files inside the
-CArchive (alongside the `.pyc` bytecode) — the `propagate` module extracts and transmits these
-bundled source files, so the propagated copy runs as plain Python (no PyInstaller on the target). Auth: password (via `SSH_ASKPASS` helper, never on a command line), `key_b64`
-(staged 0600, unlinked after), or `key_path`. Host keys not pinned (TOFU). Deadman provisioned at
-deploy: defaults 90-day TTL / 30-day orphan unless overridden.
+Deployment copies Python source (`agent.py`, `steal.py`, `exploits.py`, `bip39.py`, `dnsframe.py`
+where available, and the BIP-39 wordlist) in base64 chunks over SSH, writes a fresh `agent.json` on
+the target, and starts it with the target's own `python3`. **`cryptokeys.py` is not copied**, so
+nodes installed this way lack offline address derivation. We did not confirm that the captured
+PyInstaller build carries those `.py` source files, so we do not know whether this particular
+binary can propagate itself as built.
 
-The agent install directory is `~/.s1n`.
+Authentication is by password (through an `SSH_ASKPASS` helper), supplied key material, or a key
+path. Host keys are not pinned. A deadman limit is set at deploy time: 90-day TTL and 30-day orphan
+by default.
+
+The install directory is `~/.s1n`.
 
 ---
 
 ## 11. Assessment
 
-s1n-1.5 is a **broad, modern, and operationally current** post-exploitation framework:
+s1n-1.5 is a **broad, maintained, operator-driven** post-exploitation toolkit.
 
-- **34 named CVEs** — 14 pre-2026 local privesc (5 with weaponized runners),
-  10 remote service exploits (+ 3 non-CVE), and 10 novel 2026 CVEs (including 3 kernel LPEs)
-  demonstrating active development.
-- **Fileless execution primitives** (memexec, shinject, rop) that go well beyond the typical Python RAT —
-  `shinject` does ptrace-based shellcode injection into a remote process (analogous to Cobalt Strike's
-  Windows `shinject`, same idea via ptrace instead of CreateRemoteThread); `memexec` loads ELF .so via
-  memfd_create + dlopen (analogous to Sliver's in-memory execution / BOF loading); `rop` runs remote
-  syscalls through libc gadgets with no executable mapping at all. Red-team-framework techniques, not
-  commodity malware.
-- **Offline cryptocurrency derivation** with pure-stdlib secp256k1/keccak256/RIPEMD-160/BIP32 — an
-  operationally sophisticated design that avoids leaving network traces on the victim.
-- **9 browser wallet extensions targeted by Chrome ID**, with MetaMask vault decryption built in.
-- **24 API-key regex patterns** covering every major cloud/AI/payment/messaging service, plus generic
-  secret patterns.
-- **Credential spray** capability (POP3/IMAP/SMTP/HTTP-POST) with built-in lockout detection.
+- **Breadth is the story.** One Python codebase covers remote access, 34 CVEs' worth of checks and
+  exploits, in-memory execution, a wide stealer, a credential sprayer, five transports and five
+  persistence mechanisms.
+- **It is kept current, with a caveat.** Three of its CVEs were disclosed in the month before
+  capture. For those, the code detects exposure; by the author's own status strings the finished
+  exploits are mostly the older, public ones.
+- **It needs an operator.** Nothing spreads automatically. Tasks, lateral movement and even
+  MetaMask decryption wait on someone at the other end.
+- **The stealer is the most finished part.** Offline address derivation in pure Python, so the
+  victim host makes no balance lookups, shows attention to staying quiet.
+- **The sins are branding.** Five aliases and two empty names.
 
-The Python/PyInstaller form is unusual for this capability level and keeps detection low (~2/75).
-The operator ships both a glibc build (needs ≥2.35) and an **`agent.bin.alpine` musl build** (deployed
-first in the loader to cover Alpine/older/embedded systems), so runtime reach is broad. The Alpine
-build was not captured (the loader URL `87.232.225.129/agent.bin.alpine` returned HTTP 200 at fetch
-time but was not saved); only the glibc build (`42a822db…`) is in hand.
+The Python/PyInstaller form is unusual for this capability level and probably contributes to the
+low detection rate. The operator serves both a glibc build (needs ≥2.35) and an
+**`agent.bin.alpine` musl build**. The musl build was offered by the loader but we did not save it;
+only the glibc build (`42a822db…`) is in hand.
 
-The deadly-sins codenames (`avaritia`, `luxuria`, `invidia`, `superbia`, `gula`, `acedia`, `ira`) remain
-a distinctive and unpublished signature. All seven appear in the beacon's `modules` array alongside the
-named modules; their function could not be determined from static analysis — the sin names map to
-dispatch entries whose handler code is in the compressed bytecode, so the mapping is confirmed but the
-behaviour is not.
+Against our [Heyiwei/LTM2](https://github.com/its-pickle-rickk/Heyiwei) work: s1n is the **broader
+specimen** — Heyiwei is a 4-service RAT (shell/exec/push/pull) with no exploit chain, no stealer and
+no credential spray. Heyiwei remains the **deeper protocol analysis** (we broke a bespoke encrypted
+protocol live); for s1n we validated the protocol in the lab and recovered the C2 endpoint from the
+launch command. The C2 (`87.232.225.129`) was unreachable by 2026-11-16.
 
-Against our [Heyiwei/LTM2](https://github.com/its-pickle-rickk/Heyiwei) work: s1n is the **broader and
-more alarming specimen** — Heyiwei is a 4-service RAT (shell/exec/push/pull) with no exploit chain, no
-stealer, and no credential spray; s1n is a full post-exploitation framework. Heyiwei remains the **deeper
-protocol analysis** (we broke a bespoke encrypted protocol live); for s1n we validated the protocol by
-lab detonation and recovered the C2 endpoint from the launch command. The C2 (`87.232.225.129`) went
-dark by 2026-11-16.
+---
+
+## Revision history
+
+- **Revision 2 (2026-12-05).**
+  - Corrected: `e2e` sits inside `meta` in the beacon; `s1n-e2e` is a key-derivation constant and
+    not a network marker (Suricata sid 9100001 withdrawn); the HTTPS transport is CA-validated and
+    not pinned; nothing ties port 443 to the observed C2 address; the heartbeat interval is
+    config-driven; port 62078 is Apple's lockdownd.
+  - Added: the sin-to-handler mapping; a level (exploit / probe / check) for every CVE; evidence
+    labels; a list of what remains unknown.
+  - Removed or softened: the claims that the framework is self-propagating or "wormable"; the
+    description of 2026 CVEs as "novel"; speculation about zero-days; the assertion that the
+    `s1ngularity` name is coincidental; the statement that the author's Python was built on a
+    Fedora/RHEL system (now a lead); descriptions of commands known only by name.
+  - Detection: YARA sin names no longer match alone; bare `s1ngularity` string dropped.
+- **Revision 1 (2026-12-05).** Initial publication.
 
 ---
 
