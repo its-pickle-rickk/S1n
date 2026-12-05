@@ -1,0 +1,23 @@
+# Suricata rules — s1n-1.5 C2
+# Phoenix A honeypot project, 2026-11-16
+# NOTE: the primary C2 is pinned TLS (HTTPS POST /api/<verb> on :443, fallback :41443),
+# so the application payload is usually encrypted. These rules target the cases where the
+# s1n-e2e layer is observable: the peer:// transport, a plaintext/MITM path, or pre-TLS bytes.
+# Validate + tune (sids are in a local range) before production.
+
+# 1) s1n E2E record magic in any TCP stream (strongest single indicator)
+alert tcp any any -> any any (msg:"s1n-1.5 E2E record magic (s1n-e2e)"; \
+    flow:established; content:"s1n-e2e"; fast_pattern; \
+    classtype:trojan-activity; reference:url,github.com/its-pickle-rickk/S1n; \
+    sid:9100001; rev:1;)
+
+# 2) Cert-pinned fallback C2 listener port (context/triage, not proof)
+alert tcp any any -> any 41443 (msg:"s1n-1.5 possible cert-pinned fallback C2 (:41443)"; \
+    flow:to_server,established; \
+    classtype:bad-unknown; sid:9100002; rev:1;)
+
+# 3) s1n-e2e magic seen inside a DoH/DNS tunnel payload or HTTP body (defensive catch-all)
+alert tcp any any -> any any (msg:"s1n-1.5 E2E magic in HTTP/DNS payload"; \
+    flow:established; content:"s1n-e2e"; \
+    content:"/api/"; distance:0; \
+    classtype:trojan-activity; sid:9100003; rev:1;)
