@@ -38,7 +38,7 @@ transports and an **optional** bespoke end-to-end layer (X25519 + HKDF-SHA256 + 
 ## Key findings
 
 - **Framework, not a bot.** Six cooperating modules (`agent`, `exploits`, `steal`, `cryptokeys`,
-  `bip39`, `dnsframe`) behind a ~80-verb RAT dispatcher with runtime-loadable external modules.
+  `bip39`, `dnsframe`) behind a ~70-verb RAT dispatcher with runtime-loadable external modules.
 - **34 named CVEs, spanning 2011–2026.** The exploit module explicitly names 34 CVEs —
   14 local privilege escalation (the overlay row covers 3), 10 remote service exploitation, and 10 novel 2026 CVEs
   (including 3 kernel LPEs). The most significant: **CVE-2026-98432** (Linux kernel
@@ -94,7 +94,7 @@ loaded at runtime (`extload`/`extcall`/`extlist`/`extunload`) from an encrypted 
 
 | Module | Role |
 |---|---|
-| `agent` | C2 beacon, ~80-verb RAT dispatch, in-memory execution, persistence, deadman |
+| `agent` | C2 beacon, ~70-verb RAT dispatch, in-memory execution, persistence, deadman |
 | `exploits` | 34-CVE exploit chain (10 remote + 14 local privesc + 10 novel 2026 incl. 3 kernel LPE) |
 | `steal` | Browser credentials, cloud/dev secrets, AI-assistant tokens, shell histories |
 | `cryptokeys` | Cryptocurrency wallet / keystore / seed extraction |
@@ -122,7 +122,7 @@ loaded at runtime (`extload`/`extcall`/`extlist`/`extunload`) from an encrypted 
 - **Ghost:** `ghost_status`, `ghost_wake`, `ghost_pull` (dormancy + encrypted knowledge pack)
 - **Troll:** `troll` (desktop notify-send + TTS "pwned by s1ngularity")
 - **Deadly-sins codenames (6 of 7; `ira` absent):** `avaritia`, `luxuria`, `invidia`, `superbia`, `gula`, `acedia`
-  (appear in the dispatch table alongside the named modules; likely composite aliases)
+  (appear in the dispatch table alongside the named modules; function undetermined)
 
 ---
 
@@ -581,6 +581,8 @@ CVE-2024-27198, CVE-2022-0543, CVE-2011-2523, CVE-2014-3120.
   - **Caveat:** this fingerprint is generic to the bundled Python 3.11 ssl / OpenSSL runtime with
     those settings, not unique to s1n. Combine with destination (`:41443`) + no-SNI + periodic
     fixed-interval reconnects for high-confidence detection.
+  - **Verification:** a sanitized ClientHello PCAP is at [`detection/s1n_clienthello.pcap`](detection/s1n_clienthello.pcap)
+    (lab IPs only, MACs zeroed). Open it with any JA3 tool to independently verify the hash.
 - **Host/EDR:** the `systemd-resolved-helper.desktop` autostart + a `c2-un-*` transient systemd unit;
   reads of browser "Safe Storage" + `~/.config/{openai,anthropic}` + `~/.aws/credentials` in one
   process; `knowledge.enc` / `ghost_dir` on disk.
@@ -648,8 +650,9 @@ s1n-1.5 is a **broad, modern, and operationally current** post-exploitation fram
   10 remote service exploits (+ 3 non-CVE), and 10 novel 2026 CVEs (including 3 kernel LPEs)
   demonstrating active development.
 - **Fileless execution primitives** (memexec, shinject, rop) that go well beyond the typical Python RAT —
-  ptrace shellcode injection and ROP-chain remote syscalls are techniques seen in frameworks like
-  Cobalt Strike and Sliver, not commodity malware.
+  ptrace-based shellcode injection into a remote process (cf. Cobalt Strike's `shinject` Beacon command)
+  and ROP-chain remote syscalls for memfd_create without touching disk (cf. Sliver's in-memory execution).
+  These are red-team-framework techniques, not commodity malware.
 - **Offline cryptocurrency derivation** with pure-stdlib secp256k1/keccak256/RIPEMD-160/BIP32 — an
   operationally sophisticated design that avoids leaving network traces on the victim.
 - **9 browser wallet extensions targeted by Chrome ID**, with MetaMask vault decryption built in.
@@ -663,7 +666,7 @@ first in the loader to cover Alpine/older/embedded systems), so runtime reach is
 
 The deadly-sins codenames (`avaritia`, `luxuria`, `invidia`, `superbia`, `gula`, `acedia`; `ira` absent) remain
 a distinctive and unpublished signature. They appear in the dispatch table alongside the named modules
-and are likely composite aliases that invoke predefined combinations of the steal/exploit capabilities.
+their function could not be determined from static analysis.
 
 Against our [Heyiwei/LTM2](https://github.com/its-pickle-rickk/Heyiwei) work: s1n is the **broader and
 more alarming specimen** — Heyiwei is a 4-service RAT (shell/exec/push/pull) with no exploit chain, no

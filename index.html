@@ -167,7 +167,7 @@ a:hover{border-bottom-color:var(--accent)}
     <div class="facts">
       <span class="fact"><b>34</b> named CVEs</span>
       <span class="fact"><span class="s">~2/75</span> VT at capture</span>
-      <span class="fact"><b>6</b> modules &middot; ~80 verbs</span>
+      <span class="fact"><b>6</b> modules &middot; ~70 verbs</span>
       <span class="fact">cert-pinned TLS 1.3 &middot; X25519 + AES-GCM E2E</span>
       <span class="fact">PyInstaller &middot; Python 3.11</span>
       <span class="fact">fileless: ptrace &middot; ROP &middot; memfd</span>
@@ -192,14 +192,14 @@ a:hover{border-bottom-color:var(--accent)}
     <div class="prose">
       <p>s1n is organized as an <code class="inl">agent</code> core that dispatches to named modules. External
       modules can be loaded at runtime from an encrypted on-disk store. The deadly-sins codenames appear in
-      the dispatch table alongside the named modules &mdash; likely composite aliases that invoke predefined
-      combinations of the steal/exploit capabilities.</p>
+      the dispatch table alongside the named modules &mdash; their function could not be determined from
+      static analysis.</p>
     </div>
     <div class="tw">
       <table>
         <thead><tr><th>Module</th><th>Role</th></tr></thead>
         <tbody>
-          <tr><td class="m">agent</td><td>C2 beacon, ~80-verb RAT dispatch, in-memory execution, persistence, deadman</td></tr>
+          <tr><td class="m">agent</td><td>C2 beacon, ~70-verb RAT dispatch, in-memory execution, persistence, deadman</td></tr>
           <tr><td class="m">exploits</td><td>34-CVE exploit chain (10 remote + 14 local privesc + 10 novel 2026 incl. 3 kernel LPE)</td></tr>
           <tr><td class="m">steal</td><td>Browser credentials, cloud/dev secrets, AI-assistant tokens, shell histories</td></tr>
           <tr><td class="m">cryptokeys</td><td>Cryptocurrency wallet / keystore / seed extraction</td></tr>
@@ -274,8 +274,10 @@ a:hover{border-bottom-color:var(--accent)}
     <span class="kick">03 &middot; Injection</span>
     <h2>Fileless execution &mdash; no disk, no new process</h2>
     <div class="prose">
-      <p>Three in-memory execution primitives that go well beyond the typical Python RAT. These are techniques
-      seen in frameworks like Cobalt Strike and Sliver, not commodity malware.</p>
+      <p>Three in-memory execution primitives that go well beyond the typical Python RAT:
+      ptrace-based shellcode injection into a remote process (cf.&nbsp;Cobalt Strike&rsquo;s
+      <code class="inl">shinject</code>) and ROP-chain remote syscalls for memfd_create
+      (cf.&nbsp;Sliver&rsquo;s in-memory execution). Red-team-framework techniques, not commodity malware.</p>
     </div>
     <div class="tw">
       <table>
@@ -422,6 +424,8 @@ a:hover{border-bottom-color:var(--accent)}
       ssl&thinsp;/&thinsp;OpenSSL runtime (not unique to s1n); pair with <code class="inl">:41443</code>
       + no-SNI + periodic reconnects for high confidence. The <code class="inl">:443</code> primary path
       sends SNI (system CA store), so its fingerprints differ.
+      A sanitized ClientHello PCAP is at <a href="detection/s1n_clienthello.pcap">s1n_clienthello.pcap</a>
+      (lab IPs only, MACs zeroed) for independent JA3 verification.
       Network rules also target the <code class="inl">s1n-e2e</code> magic (when the optional E2E layer
       is enabled), the non-standard <code class="inl">:41443</code> fallback port, and the
       <code class="inl">/api/</code> path.
