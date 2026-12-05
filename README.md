@@ -1,7 +1,7 @@
 # s1n-1.5 — a modular Python post-exploitation framework
 
 *Phoenix A honeypot project — technical malware analysis*
-*Captured on our own sensor 2026-11-07. Published 2026-12-05. Revision 3 (2026-12-05); see [Revision history](#revision-history).*
+*Captured on our own sensor 2026-11-07. Published 2026-12-05. Revision 4 (2026-12-05); see [Revision history](#revision-history).*
 
 ---
 
@@ -11,8 +11,8 @@
 single 9.1 MB PyInstaller ELF. Unlike the C/Go commodity (Mirai/Gafgyt) that dominates honeypot
 captures, s1n combines a **remote-access agent, an exploit toolkit and a broad credential/crypto
 stealer** behind one operator-driven control channel. We found no public reporting on it as of
-2026-12-05. VirusTotal first saw the file on the day we captured it; three weeks later 24 of 74
-engines detected it, under generic labels.
+2026-12-05. Our pipeline shared the sample with MalwareBazaar 14 minutes after capture; three weeks
+later 24 of 74 VirusTotal engines detected it, under generic labels.
 
 It is **kept current**. Its code references 34 CVEs, from the 2011 vsftpd 2.3.4 backdoor to three
 disclosed in October 2026; the newest (the PHP pair CVE-2026-109618/109619) was fixed upstream on
@@ -24,7 +24,8 @@ Seven of its 92 commands are named after the **deadly sins**. Five are aliases f
 handlers (`avaritia` → wallets, `luxuria` → sessions, `invidia` → sprawl, `superbia` → privesc,
 `gula` → collect) and two (`acedia`, `ira`) have no handler in this build.
 
-The channel we observed and tested is **JSON over certificate-pinned TLS** on port 41443 (TLS 1.3
+The channel the operator configured, and the one we tested, is **JSON over certificate-pinned
+TLS**, on port 41443 in the first deployment and port 80 in the second (TLS 1.3
 negotiated in lab; the client offers 1.0–1.3). The code also supports HTTPS, DNS, DoH and
 peer-relay transports, and an **optional** end-to-end layer (X25519 + HKDF-SHA256 + AES-GCM) that
 was *off* in our lab run. The bot authenticates with a **PSK** (sent as the `token` in its beacon),
@@ -85,26 +86,36 @@ ran from one host. *(sensor)*
 | 06:08–06:09 | Privileged containers created with the host filesystem mounted; the same search repeated against the host |
 | 09:38–09:39 | Short-lived containers that check the machine's public IP address |
 | 11:17 | System reconnaissance: user, hostname, OS release, mounts |
-| 11:27 | Implant downloaded from `http://87.232.225.129/agent.bin` and saved as `z` (SHA-256 `42a822db…`, 9,068,800 bytes) |
-| 11:53 | A check-in request to the loader carrying the hostname (`/p?h=<hostname>`); the server answered 404 |
+| 11:27 | **First deployment.** Implant fetched from `http://87.232.225.129/agent.bin`, saved as `/tmp/z` (SHA-256 `42a822db…`, 9,068,800 bytes) and started as `./z 87.232.225.129:41443`, followed by a check-in request to the loader carrying the hostname (`/p?h=<hostname>`) |
+| 11:53 | Identity check and another check-in request |
 | 12:24 | Hardware inventory: CPU count, memory, GPU |
-| 13:08 | Config written to `/tmp/.rr/agent.json` and the implant launched; repeated at 13:09 |
+| 13:08 | **Second deployment.** Config written to `/tmp/.rr/agent.json`, a fresh copy fetched as `z1` with the build chosen by CPU architecture, and started with `AGENT_CONF` pointing at the config; repeated at 13:09 |
+
+The entries describe the commands the operator sent to the decoy.
 
 Three things stand out, and they are our reading, not something the records state. The wallet
 search came first, hours before any implant: the money was the point and the implant followed. The
-hardware inventory, GPU included, came just before the decision to install. And the hours-long gaps
-between steps look like a person or a slow work queue, not one script running end to end.
+hardware inventory, GPU included, came just before the second, more careful deployment. And the
+hours-long gaps between steps look like a person or a slow work queue, not one script running end
+to end.
 
-**The captured config.** The file written at launch held an agent ID, the operator's pre-shared
-key, a certificate pin, `sleep` of 10, and an endpoint of `87.232.225.129:80` — the loader's port.
-It set no `name`, so the default persistence name (§6) would have applied. Its key names
-(`agent_id`, `endpoint`) differ from the ones we read from the code's config schema (`id`,
-`endpoints`); we have not yet established how the agent treats them.
+**Two deployments, two ports.**
 
-**Open point: which port.** Our earlier notes record a launch argument of
-`87.232.225.129:41443`, the port the author's code comments give for the pinned-TLS listener; the
-captured config says port 80. We have not yet reconciled the two against the sensor records, so
-this report lists both. We do not publish the pre-shared key.
+- *First (11:27).* The binary was given nothing but an endpoint argument,
+  `87.232.225.129:41443`, with no config file. In our lab the same binary exits at once when it has
+  no config file, even with an endpoint argument (§3.5), which may be why the operator came back.
+- *Second (13:08).* A config file was written first. It held an agent ID, the operator's
+  pre-shared key, a certificate pin (§7), `sleep` of 10 and an endpoint of `87.232.225.129:80` —
+  the loader's own port. It set no `name`, so the default persistence name (§6) would have applied.
+  The deployment script picks a build by CPU architecture, naming `agent.bin.arm64` and
+  `agent.bin.armv7` alongside the x86-64 `agent.bin`.
+
+The config uses the key names `agent_id` and `endpoint`. The code accepts these and normalises
+`endpoint` into its internal `endpoints` list *(code)*.
+
+Both endpoints are a bare `host:port`, which the code treats as pinned TLS (§3.1). The port-80
+listener would therefore have to answer both plain HTTP (the loader) and TLS. We did not test
+that: we made no contact with the C2. We do not publish the pre-shared key.
 
 ---
 
@@ -116,7 +127,7 @@ this report lists both. We do not publish the pre-shared key.
 | Packaging | PyInstaller one-file, **Python 3.11**, stripped ELF x86-64 |
 | Size | 9,068,800 bytes (9.1 MB / 8.6 MiB) |
 | SHA-256 | `42a822dbb4559f954fb9627d64d8c955f50c63cf49423e1af18e4bd092d89e95` |
-| VirusTotal | 24/74 on 2026-11-29 (label `trojan.abtrojan/multiverze`). First seen by VirusTotal 2026-11-07 11:44 UTC, 17 minutes after the file reached our sensor; we do not know who submitted it. We have no recorded reading from the day of capture. |
+| VirusTotal | 24/74 on 2026-11-29 (label `trojan.abtrojan/multiverze`). Our pipeline does not upload to VirusTotal, but it shared the sample with MalwareBazaar at 11:41 UTC on 2026-11-07; VirusTotal first saw the file three minutes later, most likely through that sharing. We have no recorded reading from the day of capture. |
 | Public reporting | None found (as of 2026-12-05) |
 
 Earlier revisions said "~2/75 at capture". We could not find a recorded source for that figure and
@@ -221,8 +232,9 @@ end-to-end encryption layer that was **off** in our lab run (the `hello` beacon 
 
 Five transports are selected by URI scheme *(code, except where noted)*:
 
-- **`tls://` — certificate-pinned TLS** to a self-signed listener, port 41443 by convention.
-  A bare `host:port` endpoint defaults to this scheme, which is what the observed launch command
+- **`tls://` — certificate-pinned TLS** to a self-signed listener. The author's comments use port
+  41443; on our sensor the operator used 41443 and then 80.
+  A bare `host:port` endpoint defaults to this scheme, which is the form both observed deployments
   used *(sensor)*. **Lab-confirmed:** TLS 1.3 negotiated (the client offers 1.0–1.3; the server
   selects); the pin is **`sha256(getpeercert(binary_form=True))` in lowercase hex**, compared with
   the config `pin` and never skipped — an empty or wrong pin fails with
@@ -333,9 +345,10 @@ runtime it read no config and **self-exited with no network activity** (confirme
 config file must still exist (it supplies `psk`, `pin`, `sleep` and the rest). A bare `host:port`
 endpoint selects the pinned-TLS transport.
 
-**On the sensor** the operator did exactly this: wrote an `agent.json` next to the binary and then
-launched it (see *What we saw*). Earlier revisions of this report said the config was never
-captured. That was wrong: it is in the sensor's command records.
+**On the sensor** the operator tried both ways: first the bare binary with an endpoint argument and
+no config file, then, about 100 minutes later, an `agent.json` selected through `AGENT_CONF` (see
+*What we saw*). Earlier revisions of this report said the config was never captured. That was
+wrong: it is in the sensor's command records.
 
 ### 3.6 Command channel (lab-driven)
 
@@ -657,7 +670,7 @@ so a cron keeper and a boot hook racing each other still leave exactly one proce
   module name)
 
 **Network**
-- Certificate-pinned TLS to **:41443**, no SNI, long-lived connection with periodic heartbeats
+- Certificate-pinned TLS to **:41443** or **:80**, no SNI, long-lived connection with periodic heartbeats
   *(sensor, lab)*. JA3/JA4 in §8.
 - `/api/<type>` HTTPS POST on :443 *(code; the host is set by config and was not observed)*
 - DoH `GET /dns-query?dns=<base64url>` to Quad9; DNS **TXT**/base32 tunneling *(code)*
@@ -681,21 +694,27 @@ CVE-2024-27198, CVE-2022-0543, CVE-2011-2523, CVE-2014-3120.
 
 **C2 / delivery infrastructure:** `87.232.225.129` *(sensor)*
 - Source address of the whole intrusion (Docker API on 2026-11-07, 06:04–13:09 UTC)
-- Loader on `:80`: `/agent.bin` (glibc x86-64), `/agent.bin.alpine` (musl), and a check-in path
-  `/p?h=<hostname>` (answered 404)
-- C2 endpoint: `:80` in the captured config; `:41443` in our launch-command notes (not yet
-  reconciled; we made no live contact)
-- Staging on the victim: `/tmp/.rr/`, `/tmp/.rr/agent.json`, binary saved as `z`
+- Loader on `:80`: `/agent.bin` (glibc x86-64, fetched), `/agent.bin.alpine` (musl, offered),
+  `/agent.bin.arm64` and `/agent.bin.armv7` (named in the deployment script), and a check-in path
+  `/p?h=<hostname>`
+- C2 endpoints given to the implant: `:41443` (first deployment, launch argument) and `:80`
+  (second deployment, config file). We made no live contact with either.
+- C2 certificate pin, from the operator's config (SHA-256 of the certificate; we never saw the
+  certificate itself): `59a7c319eab6de76bbf1607f5fa0109173b7eeff780ef7337cec74cdaf3e4d31`
+- Staging on the victim: `/tmp/z`; `/tmp/.rr/` holding `agent.json`, `z1` and `log`; process
+  started with `AGENT_CONF=/tmp/.rr/agent.json`
 
-**Sample:** SHA-256 `42a822dbb4559f954fb9627d64d8c955f50c63cf49423e1af18e4bd092d89e95`.
+**Sample:** SHA-256 `42a822dbb4559f954fb9627d64d8c955f50c63cf49423e1af18e4bd092d89e95`
+(shared with MalwareBazaar on 2026-11-07).
 
 ---
 
 ## 8. Detection guidance
 
 - **Network:** the channel is TLS, so hunt the **handshake and connection behaviour**, not
-  plaintext: a client doing TLS to **:41443** with no SNI and a long-lived connection with periodic
-  heartbeats. The heartbeat interval follows the config's `sleep` value (10 seconds in the config we
+  plaintext: a client doing TLS to **:41443**, or TLS on **port 80**, with no SNI and a long-lived
+  connection with periodic heartbeats. The port is the operator's choice; both were used on our
+  sensor. The heartbeat interval follows the config's `sleep` value (10 seconds in the config we
   captured), so it is not a fixed indicator.
   Also: sustained **base32 TXT** volume to one resolver (the `dns://`/`doh://` transports, from
   code).
@@ -732,8 +751,8 @@ CVE-2024-27198, CVE-2022-0543, CVE-2011-2523, CVE-2014-3120.
   matches artifacts of the unrelated 2025 incident. The revised rule compiles cleanly (YARA 4.5.0)
   and matches the extracted `agent` and `steal` modules; the other four modules carry no identity
   strings and do not match.
-- **Suricata:** rules in [`detection/s1n.rules`](detection/s1n.rules): JA3 + `:41443`, JA3-only
-  triage, and port triage. The JA3 rules require `ja3` fingerprinting enabled in `suricata.yaml`.
+- **Suricata:** rules in [`detection/s1n.rules`](detection/s1n.rules): JA3 + `:41443`, JA3 on
+  port 80, JA3-only triage, and port triage. The JA3 rules require `ja3` fingerprinting enabled in `suricata.yaml`.
   **Withdrawn:** sid 9100001, which matched `s1n-e2e` on the wire. That string is never sent, so
   the rule could not fire; remove it if you deployed the earlier file. **Not tested:** we have not
   run these rules through Suricata.
@@ -744,14 +763,15 @@ CVE-2024-27198, CVE-2022-0543, CVE-2011-2523, CVE-2014-3120.
 
 - **Four-pass analysis.** (1) **Automated extraction** (2026-11-10 through 2026-11-16): PyInstaller-extracted
   bytecode, disassembly, and strings were processed via an automated pipeline on an isolated box, producing
-  the initial IOCs and capability map. (2) **Lab detonation** (2026-11-14): the real sample was run in an
+  the initial IOCs and capability map. (2) **Lab detonation** (2026-11-17 per the lab logs; earlier revisions said 2026-11-14): the real sample was run in an
   isolated VM (no uplink) against a local sink — confirming the config schema, pinned TLS 1.3 transport and
   pin format, and capturing the **decrypted `hello` beacon** (which corrected the E2E overstatement). The
   command channel was driven end-to-end with benign tasks. (3) **LLM-assisted review of extracted strings and disassembly** (2026-12-05): all
   six modules' extracted string constants were reviewed, surfacing the complete CVE list (the automated
   pass had missed several), the shinject/rop injection primitives, the credential spray module, full
   wallet-extension IDs, and all API-key regex patterns. Spot-checked by hand against the bytecode.
-  (4) **TLS fingerprint capture** (2026-12-05): second lab detonation of the real sample on an isolated
+  (4) **TLS fingerprint capture** (dated 2026-12-05 in our notes; we could not match that date to the
+  lab logs, though the published PCAP itself checks out): lab detonation of the real sample on an isolated
   Ubuntu 24.04 (noble) VM against a TLS sink with tcpdump, capturing the ClientHello for JA3/JA4
   extraction. The PCAP is published for
   independent verification.
@@ -768,10 +788,10 @@ CVE-2024-27198, CVE-2022-0543, CVE-2011-2523, CVE-2014-3120.
 - **Revision 3** (2026-12-05): sensor records were queried for the intrusion itself, which
   produced the timeline and the captured config, and the revised YARA rule was run against the
   extracted modules.
-- **Still unknown.** Which port the implant used for C2 on the sensor (the captured config and our
-  launch-command notes disagree); how the agent treats the captured config's key names; detection
-  on the day of capture; the contents of the dormancy pack; the function of the commands marked
-  *name only*; the build environment behind the TLS fingerprint. The Suricata rules are untested.
+- **Still unknown.** Whether either observed deployment would have worked, and whether port 80
+  really serves both the loader and the C2; detection on the day of capture; the contents of the
+  dormancy pack; the function of the commands marked *name only*; the build environment behind the
+  TLS fingerprint. The Suricata rules are untested.
 - **Cross-checked.** CVE claims are verified against the literal identifier strings in the binary
   (e.g. `CVE-2026-109618_php2shell_oom`). The automated extraction pass under-extracted several
   capability modules; the manual review corrected this.
@@ -838,6 +858,12 @@ sensor records. The C2 (`87.232.225.129`) was unreachable by 2026-11-16.
 
 ## Revision history
 
+- **Revision 4 (2026-12-05).**
+  - Resolved the port question from the sensor records: the operator deployed twice, first with a
+    launch argument naming port 41443 and no config, then with a config file naming port 80.
+  - Added: the C2 certificate pin, the ARM loader paths, staging files, a JA3 rule for port 80,
+    and the MalwareBazaar sharing that explains VirusTotal's first-seen time.
+  - Corrected: the lab run date (2026-11-17 per the lab logs).
 - **Revision 3 (2026-12-05).**
   - Added: the intrusion timeline and the captured config, from the sensor records; YARA
     validation results.
@@ -845,7 +871,6 @@ sensor records. The C2 (`87.232.225.129`) was unreachable by 2026-11-16.
     the "~2/75 at capture" detection figure had no recorded source and is withdrawn, as is the
     claim that the sample was lightly detected; the attacker's source address is the C2 address.
   - Resolved: the two exploit levels marked unresolved in revision 2.
-  - Open: the captured config names port 80 while our launch-command notes name port 41443.
 - **Revision 2 (2026-12-05).**
   - Corrected: `e2e` sits inside `meta` in the beacon; `s1n-e2e` is a key-derivation constant and
     not a network marker (Suricata sid 9100001 withdrawn); the HTTPS transport is CA-validated and

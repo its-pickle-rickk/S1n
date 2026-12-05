@@ -182,22 +182,22 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
     <p class="eyebrow">Post-exploitation framework &middot; Malware analysis</p>
     <h1>s1n<span class="slash">-</span>1.5</h1>
     <p class="lede">A modular Python post-exploitation framework: a remote-access agent, an exploit toolkit and a broad secret stealer behind one operator-driven control channel.</p>
-    <p class="byline">Phoenix A honeypot project &middot; captured 2026-11-07 &middot; published 2026-12-05 &middot; revision 3 (2026-12-05)</p>
+    <p class="byline">Phoenix A honeypot project &middot; captured 2026-11-07 &middot; published 2026-12-05 &middot; revision 4 (2026-12-05)</p>
     <div class="abstract prose">
       <p>s1n-1.5 is a Linux implant shipped as a single 9.1&nbsp;MB PyInstaller ELF. Its code references
       <strong>34 CVEs</strong>, from a 2011 backdoor to three disclosed in October 2026, the newest fixed upstream
       17 days before we captured it. The handlers behind those CVEs range from version checks to working exploits.
       It also carries in-memory execution through ptrace and memfd, offline cryptocurrency address derivation in
       pure Python, and a certificate-pinned TLS control channel with HTTPS, DNS and DoH alternatives.</p>
-      <p>We found no public reporting on it as of 2026-12-05. VirusTotal first saw the file on the day we
-      captured it; three weeks later 24 of 74 engines detected it, under generic labels. Seven of its 92 commands are named after the <strong>deadly sins</strong>: five are aliases for
+      <p>We found no public reporting on it as of 2026-12-05. Our pipeline shared the sample with MalwareBazaar 14 minutes after capture; three weeks later 24 of 74
+      VirusTotal engines detected it, under generic labels. Seven of its 92 commands are named after the <strong>deadly sins</strong>: five are aliases for
       ordinary handlers and two have no handler in this build.</p>
     </div>
     <div class="facts">
       <span class="fact"><b>34</b> CVEs referenced</span>
       <span class="fact"><span class="s">24/74</span> VT on 2026-11-29</span>
       <span class="fact"><b>6</b> modules &middot; <b>92</b> commands</span>
-      <span class="fact">pinned TLS on :41443</span>
+      <span class="fact">pinned TLS &middot; :41443 and :80</span>
       <span class="fact">PyInstaller &middot; Python 3.11</span>
       <span class="fact">in-memory: ptrace &middot; ROP &middot; memfd</span>
     </div>
@@ -224,7 +224,8 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
     <div class="prose">
       <p>On 2026-11-07 an operator at <code class="inl">87.232.225.129</code> worked on our Docker API decoy
       for about seven hours. The same address served the implant and was named as its C2, so scanning, staging
-      and control all ran from one host. <span class="ev s">sensor</span></p>
+      and control all ran from one host. The entries below describe the commands the operator sent.
+      <span class="ev s">sensor</span></p>
     </div>
     <div class="tw">
       <table class="tl">
@@ -235,23 +236,26 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
           <tr><td class="m">06:08&ndash;06:09</td><td>Privileged containers created with the host filesystem mounted; the same search repeated against the host</td></tr>
           <tr><td class="m">09:38&ndash;09:39</td><td>Short-lived containers that check the machine&rsquo;s public IP address</td></tr>
           <tr><td class="m">11:17</td><td>System reconnaissance: user, hostname, OS release, mounts</td></tr>
-          <tr><td class="m">11:27</td><td>Implant downloaded from <code class="inl">http://87.232.225.129/agent.bin</code> and saved as <code class="inl">z</code></td></tr>
-          <tr><td class="m">11:53</td><td>A check-in request to the loader carrying the hostname (<code class="inl">/p?h=&lt;hostname&gt;</code>); the server answered 404</td></tr>
+          <tr><td class="m">11:27</td><td><strong>First deployment.</strong> Implant fetched from <code class="inl">http://87.232.225.129/agent.bin</code>, saved as <code class="inl">/tmp/z</code> and started as <code class="inl">./z 87.232.225.129:41443</code>, followed by a check-in request to the loader carrying the hostname (<code class="inl">/p?h=&lt;hostname&gt;</code>)</td></tr>
+          <tr><td class="m">11:53</td><td>Identity check and another check-in request</td></tr>
           <tr><td class="m">12:24</td><td>Hardware inventory: CPU count, memory, GPU</td></tr>
-          <tr><td class="m">13:08</td><td>Config file written to <code class="inl">/tmp/.rr/agent.json</code> and the implant launched; repeated at 13:09</td></tr>
+          <tr><td class="m">13:08</td><td><strong>Second deployment.</strong> Config written to <code class="inl">/tmp/.rr/agent.json</code>, a fresh copy fetched as <code class="inl">z1</code> with the build chosen by CPU architecture, and started with <code class="inl">AGENT_CONF</code> pointing at the config; repeated at 13:09</td></tr>
         </tbody>
       </table>
     </div>
     <div class="prose">
       <p>Three things stand out, and they are our reading, not something the records state. The wallet search came
       first, hours before any implant: the money was the point and the implant followed. The hardware inventory,
-      GPU included, came just before the decision to install. And the hours-long gaps between steps look like a
-      person or a slow work queue, not one script running end to end.</p>
-      <p>The config written at launch held the operator&rsquo;s pre-shared key, a certificate pin, a 10-second
-      sleep and an endpoint of <code class="inl">87.232.225.129:80</code>, the loader&rsquo;s port. Our earlier
-      notes record a launch argument naming port <code class="inl">41443</code>, the port the author&rsquo;s code
-      comments give for the pinned-TLS listener. We have not yet reconciled the two against the sensor records,
-      so we list both. We made no contact with the C2, and it was unreachable by 2026-11-16.</p>
+      GPU included, came just before the second, more careful deployment. And the hours-long gaps between steps
+      look like a person or a slow work queue, not one script running end to end.</p>
+      <p><strong>Two deployments, two ports.</strong> The first start gave the binary nothing but an endpoint,
+      <code class="inl">87.232.225.129:41443</code>. In our lab the same binary exits at once when it has no
+      config file, even with an endpoint argument, which may be why the operator came back. The second start
+      supplied a config holding a pre-shared key, a certificate pin, a 10-second sleep and an endpoint of
+      <code class="inl">87.232.225.129:80</code>, the loader&rsquo;s own port. The code treats a bare
+      <code class="inl">host:port</code> as pinned TLS, so that listener would have to answer both plain HTTP
+      and TLS on port 80. We did not test that: we made no contact with the C2, and it was unreachable by
+      2026-11-16.</p>
     </div>
     <div class="call ok">
       <p class="h">How to read this report</p>
@@ -453,8 +457,9 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
     <span class="kick">05 &middot; Command &amp; control</span>
     <h2>Pinned TLS, with HTTPS, DNS and relay alternatives</h2>
     <div class="prose">
-      <p>The channel we observed and tested is <strong>JSON lines over certificate-pinned TLS</strong> on port
-      41443. The bot compares the SHA-256 of the server&rsquo;s certificate with a pin from its config and refuses
+      <p>The channel the operator configured, and the one we tested, is <strong>JSON lines over
+      certificate-pinned TLS</strong>. The port is the operator&rsquo;s choice: 41443 in the first deployment and
+      in the author&rsquo;s comments, 80 in the second. The bot compares the SHA-256 of the server&rsquo;s certificate with a pin from its config and refuses
       to send anything on a mismatch, then presents a pre-shared key in its first message.
       <span class="ev s">sensor</span> <span class="ev l">lab</span></p>
       <p>The code supports four other transports, chosen by URI scheme. The author&rsquo;s comments describe the
@@ -465,7 +470,7 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
       <table>
         <thead><tr><th>Scheme</th><th>What it does</th><th>Evidence</th></tr></thead>
         <tbody>
-          <tr><td class="m">tls://</td><td>Pinned TLS to a self-signed listener, port 41443 by convention. No SNI. Default when the endpoint is a bare <code class="inl">host:port</code>.</td><td><span class="ev s">sensor</span> <span class="ev l">lab</span></td></tr>
+          <tr><td class="m">tls://</td><td>Pinned TLS to a self-signed listener. Seen with ports 41443 and 80. No SNI. Default when the endpoint is a bare <code class="inl">host:port</code>.</td><td><span class="ev s">sensor</span> <span class="ev l">lab</span></td></tr>
           <tr><td class="m">https://</td><td><code class="inl">POST /api/&lt;type&gt;</code> on port 443, validated against the system CA store and not pinned. The author&rsquo;s comment says it sits behind a Caddy reverse proxy with a real certificate.</td><td><span class="ev c">code</span></td></tr>
           <tr><td class="m">peer://</td><td>JSON lines to another implant on the LAN, which relays to the C2.</td><td><span class="ev c">code</span></td></tr>
           <tr><td class="m">dns://</td><td>DNS over TCP: messages are base32-encoded into query labels, replies come back in TXT records.</td><td><span class="ev c">code</span></td></tr>
@@ -573,7 +578,8 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
     </dl>
     <ul class="list">
       <li><strong>What is unusual.</strong> The ClientHello has no SNI, 31 cipher suites including RSA key exchange and CBC-SHA, and offers TLS 1.0 to 1.3. Stock CPython 3.11 restricts itself to TLS 1.2+ and a narrower list, and the code sets no override. That points to a Python built to use OpenSSL&rsquo;s defaults (<code class="inl">--with-ssl-default-suites=openssl</code>), which some distributions do, Fedora and RHEL among them. We did not examine the bundled libraries, so treat this as a lead, not a finding.</li>
-      <li><strong>Not unique.</strong> Any program on the same kind of Python build that keeps the defaults will match. Pair the fingerprint with port 41443, no SNI and a long-lived connection with periodic heartbeats. The heartbeat interval follows the config&rsquo;s sleep value (10 seconds in the config we captured), so it is not a fixed indicator.</li>
+      <li><strong>Not unique.</strong> Any program on the same kind of Python build that keeps the defaults will match. Pair the fingerprint with the port (41443, or TLS on 80), no SNI and a long-lived connection with periodic heartbeats. The heartbeat interval follows the config&rsquo;s sleep value (10 seconds in the config we captured), so it is not a fixed indicator.</li>
+      <li><strong>The port is not fixed.</strong> The operator pointed the same transport at port 80 in the second deployment. A TLS handshake on port 80 is unusual in itself, and the any-port fingerprint rule covers it.</li>
       <li><strong>May vary.</strong> The musl build bundles a different OpenSSL, and OpenSSL configuration on the victim can change the offer. The HTTPS path will also differ whenever the endpoint is a hostname, because it then sends SNI.</li>
       <li><strong>Check it yourself.</strong> A sanitized ClientHello capture is at <a href="detection/s1n_clienthello.pcap">s1n_clienthello.pcap</a> (lab addresses only, MACs and timestamps zeroed).</li>
       <li><strong>YARA.</strong> The rules target extracted modules or process memory. The PyInstaller archive is compressed, so none of the identifying strings appear in the packed file on disk; match that by hash. The current rule compiles cleanly and matches the extracted <code class="inl">agent</code> and <code class="inl">steal</code> modules. The Suricata rules below have not been run through Suricata by us.</li>
@@ -583,6 +589,10 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
 <pre><code id="sura">alert tls any any -&gt; any <span class="nm">41443</span> (msg:<span class="st">"s1n-1.5 pinned-TLS C2 JA3 + :41443"</span>;
     ja3.hash; content:<span class="st">"c12b4ccd5320bbb380ca1a9df90f771d"</span>;
     classtype:trojan-activity; sid:<span class="nm">9100003</span>; rev:<span class="nm">3</span>;)
+
+alert tls any any -&gt; any <span class="nm">80</span> (msg:<span class="st">"s1n-1.5 pinned-TLS C2 JA3 on port 80"</span>;
+    ja3.hash; content:<span class="st">"c12b4ccd5320bbb380ca1a9df90f771d"</span>;
+    classtype:trojan-activity; sid:<span class="nm">9100005</span>; rev:<span class="nm">1</span>;)
 
 alert tls any any -&gt; any any (msg:<span class="st">"s1n-1.5 possible TLS ClientHello (JA3, triage)"</span>;
     ja3.hash; content:<span class="st">"c12b4ccd5320bbb380ca1a9df90f771d"</span>;
@@ -616,11 +626,16 @@ alert tcp any any -&gt; any <span class="nm">41443</span> (msg:<span class="st">
     <h2>Indicators of compromise</h2>
     <dl class="ioc">
       <dt>C2 / delivery</dt>
-      <dd>87.232.225.129 &mdash; loader :80 (observed; <code class="inl">/agent.bin</code>, <code class="inl">/agent.bin.alpine</code>), and a check-in path <code class="inl">/p?h=&lt;hostname&gt;</code>. Also the source of the intrusion. C2 endpoint: <code class="inl">:80</code> in the captured config, <code class="inl">:41443</code> in our launch-command notes (not yet reconciled; we made no live contact)</dd>
+      <dd>87.232.225.129 &mdash; source of the intrusion, loader and C2</dd>
+      <dd class="sub">Loader on :80: <code class="inl">/agent.bin</code> (fetched), <code class="inl">/agent.bin.alpine</code> (offered), <code class="inl">/agent.bin.arm64</code> and <code class="inl">/agent.bin.armv7</code> (named in the deployment script), check-in path <code class="inl">/p?h=&lt;hostname&gt;</code></dd>
+      <dd class="sub">C2 endpoints given to the implant: <code class="inl">:41443</code> (first deployment) and <code class="inl">:80</code> (second). We made no live contact with either.</dd>
+      <dt>C2 certificate pin (SHA-256 of the certificate)</dt>
+      <dd><span class="hash">59a7c319eab6de76bbf1607f5fa0109173b7eeff780ef7337cec74cdaf3e4d31 <button class="cp" data-copy="pin">copy</button></span></dd>
+      <dd class="sub">From the operator&rsquo;s config. We never saw the certificate itself.</dd>
       <dt>Staging on the victim</dt>
-      <dd><code class="inl">/tmp/.rr/</code> &middot; <code class="inl">/tmp/.rr/agent.json</code> &middot; binary saved as <code class="inl">z</code></dd>
+      <dd><code class="inl">/tmp/z</code> &middot; <code class="inl">/tmp/.rr/</code> with <code class="inl">agent.json</code>, <code class="inl">z1</code> and <code class="inl">log</code> &middot; process started with <code class="inl">AGENT_CONF=/tmp/.rr/agent.json</code></dd>
       <dt>Protocol markers</dt>
-      <dd>cert-pinned TLS to :41443, no SNI &middot; <code class="inl">/api/&lt;type&gt;</code> HTTPS POST (from code; host is set by config and was not observed) &middot; DNS TXT/base32 tunneling (from code)</dd>
+      <dd>cert-pinned TLS to :41443 or :80, no SNI &middot; <code class="inl">/api/&lt;type&gt;</code> HTTPS POST (from code; host is set by config and was not observed) &middot; DNS TXT/base32 tunneling (from code)</dd>
       <dt>Host artifacts</dt>
       <dd><code class="inl">~/.s1n/</code> (install directory; also holds <code class="inl">knowledge.enc</code> and <code class="inl">manifest.json</code>) &middot; <code class="inl">/tmp/.ss.png</code> &middot; transient <code class="inl">c2-un-*</code> systemd units during self-uninstall</dd>
       <dt>Persistence (default name)</dt>
@@ -636,8 +651,9 @@ alert tcp any any -&gt; any <span class="nm">41443</span> (msg:<span class="st">
       <dd>Captured 2026-11-07. C2 unreachable by 2026-11-16. Analysis published 2026-12-05.</dd>
       <dt>Sample (glibc build)</dt>
       <dd><span class="hash">42a822dbb4559f954fb9627d64d8c955f50c63cf49423e1af18e4bd092d89e95 <button class="cp" data-copy="sha">copy</button></span></dd>
-      <dd class="sub">9,068,800 bytes. The Alpine/musl build (<code class="inl">agent.bin.alpine</code>) was not captured.</dd>
+      <dd class="sub">9,068,800 bytes. Shared with MalwareBazaar on 2026-11-07. The Alpine/musl build (<code class="inl">agent.bin.alpine</code>) was not captured.</dd>
     </dl>
+    <span id="pin" hidden>59a7c319eab6de76bbf1607f5fa0109173b7eeff780ef7337cec74cdaf3e4d31</span>
     <span id="sha" hidden>42a822dbb4559f954fb9627d64d8c955f50c63cf49423e1af18e4bd092d89e95</span>
     <div class="call" style="margin-top:20px">
       <p class="h">Naming note</p>
@@ -653,7 +669,7 @@ alert tcp any any -&gt; any <span class="nm">41443</span> (msg:<span class="st">
     <span class="kick">10 &middot; Limits</span>
     <h2>What we do not know</h2>
     <ul class="list">
-      <li>Which port the implant actually used for C2. The captured config says 80 and our launch-command notes say 41443.</li>
+      <li>Whether either deployment would have worked, and whether port 80 really serves both the loader and the C2. We tested the protocol only against our own listener.</li>
       <li>Detection on the day of capture. The only VirusTotal reading we recorded is 24 of 74 on 2026-11-29; an earlier figure of &ldquo;about 2 of 75&rdquo; had no recorded source and is withdrawn.</li>
       <li>We never contacted the live C2. Everything about the protocol comes from running the sample against our own listener.</li>
       <li>Exploit levels come from the author&rsquo;s strings. No exploit handler was run.</li>
@@ -661,6 +677,9 @@ alert tcp any any -&gt; any <span class="nm">41443</span> (msg:<span class="st">
       <li>The musl build was offered by the loader but not saved.</li>
       <li>The build-environment lead from the TLS fingerprint is unconfirmed, and the Suricata rules are untested.</li>
     </ul>
+    <p class="note"><strong>Revision 4 (2026-12-05).</strong> Resolved the port question from the sensor
+    records: the operator deployed twice, with port 41443 and then port 80. Added the C2 certificate pin, the
+    extra loader paths and staging files, and a fingerprint rule for port 80.</p>
     <p class="note"><strong>Revision 3 (2026-12-05).</strong> Added the intrusion timeline from the sensor
     records. Corrected two statements: the operator&rsquo;s config file was captured, and the &ldquo;about 2 of
     75&rdquo; detection figure had no recorded source. Resolved the two open exploit levels. Recorded YARA
