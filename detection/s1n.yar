@@ -22,7 +22,7 @@ rule s1n_framework
         date        = "2026-11-16"
         sha256      = "42a822dbb4559f954fb9627d64d8c955f50c63cf49423e1af18e4bd092d89e95"
         target      = "extracted .pyc / process memory"
-        tlp         = "WHITE"
+        tlp         = "CLEAR"
 
     strings:
         $ver      = "s1n-1.5" ascii
@@ -30,26 +30,35 @@ rule s1n_framework
         $e2e_priv = "E2E_PRIV" ascii
         $e2e_pub  = "E2E_PUB" ascii
 
-        // seven-deadly-sins module codenames (distinctive cluster)
+        // deadly-sins module codenames (6 of 7; ira absent)
         $sin1 = "avaritia" ascii
         $sin2 = "luxuria" ascii
         $sin3 = "invidia" ascii
         $sin4 = "superbia" ascii
-        $sin5 = "gula" ascii
+        $sin5 = "gula" ascii fullword
         $sin6 = "acedia" ascii
+
+        // attribution strings
+        $attr1 = "exported by sky c2" ascii nocase
+        $attr2 = "pwned by s1ngularity" ascii nocase
+        $attr3 = "s1ngularity" ascii
+        $attr4 = "c2bof" ascii
+        $attr5 = "__c2py__" ascii
 
         // module / capability names
         $m1 = "cryptosteal" ascii
-        $m2 = "memscraperg" ascii
+        $m2 = "memscraper" ascii
         $m3 = "shinject" ascii
         $m4 = "knowledge.enc" ascii
         $m5 = "ghost_dir" ascii
+        $m6 = "systemd-resolved-helper" ascii
 
     condition:
         // no file-format gate: match pyc, memory, or uncompressed forms
         ( $ver and $magic ) or
         ( $magic and ($e2e_priv or $e2e_pub) ) or
         ( 4 of ($sin*) ) or
+        ( any of ($attr*) and any of ($sin*) ) or
         ( $magic and 2 of ($m*) )
 }
 
@@ -60,7 +69,7 @@ rule s1n_pyinstaller_container
         author      = "Phoenix A honeypot project"
         date        = "2026-11-16"
         note        = "not s1n-specific — use only to flag PyInstaller ELFs for unpack + s1n_framework"
-        tlp         = "WHITE"
+        tlp         = "CLEAR"
 
     strings:
         $mei   = "MEI\x0c\x0b\x0a\x0b\x0e"   // PyInstaller CArchive cookie

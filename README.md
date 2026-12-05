@@ -12,11 +12,12 @@ single ~8.6 MB PyInstaller ELF. Unlike the C/Go commodity (Mirai/Gafgyt) that do
 captures, s1n is a full **RAT + self-propagating exploiter + comprehensive credential/crypto
 stealer** under a single encrypted control plane. It is lightly detected (~2/75 at capture),
 undocumented in public reporting, and — notably — **operationally current**: its exploit set
-reaches from the 2011 vsftpd 2.3.4 backdoor to **CVE-2026-98432**, a Linux-kernel TCP RCE that was
-published roughly one month before capture.
+reaches from the 2011 vsftpd 2.3.4 backdoor to **CVE-2026-98432**, a Linux-kernel TCP use-after-free
+(kernel CNA CVSS 9.8) published roughly three weeks before capture.
 
-Its command modules are codenamed after the **seven deadly sins** (`avaritia`, `luxuria`,
-`invidia`, `superbia`, `gula`, `acedia`), a distinctive and so-far-unpublished signature.
+Its command modules are codenamed after the **deadly sins** — six of the classical seven
+(`avaritia`, `luxuria`, `invidia`, `superbia`, `gula`, `acedia`; `ira` is absent), a distinctive
+and so-far-unpublished signature.
 
 The C2 channel is **plaintext JSON over cert-pinned TLS 1.3** (lab-confirmed), with DNS/DoH fallback
 transports and an **optional** bespoke end-to-end layer (X25519 + HKDF-SHA256 + AES-GCM, magic
@@ -26,7 +27,8 @@ transports and an **optional** bespoke end-to-end layer (X25519 + HKDF-SHA256 + 
 > **Scope / confidence note.** This analysis combines **static** evidence (PyInstaller-extracted
 > bytecode, disassembly and strings) and a **controlled lab detonation** (isolated VM, no uplink)
 > that confirmed the C2 protocol, TLS pinning, and beacon format. The C2 (`87.232.225.129`) is
-> config-driven, was recovered from a captured `agent.json`, and went dark by 2026-11-16. CVE
+> config-driven, was recovered from the observed launch command (`./z 87.232.225.129:41443`),
+> and went dark by 2026-11-16. CVE
 > attributions are verified against the literal identifier strings in the binary. See *Methodology &
 > limitations*.
 
@@ -37,13 +39,15 @@ transports and an **optional** bespoke end-to-end layer (X25519 + HKDF-SHA256 + 
 - **Framework, not a bot.** Six cooperating modules (`agent`, `exploits`, `steal`, `cryptokeys`,
   `bip39`, `dnsframe`) behind a ~80-verb RAT dispatcher with runtime-loadable external modules.
 - **32 named CVEs, spanning 2011–2026.** The exploit module explicitly names 32 CVEs —
-  12 local privilege escalation, 13 remote service exploitation, and 7 novel 2026 CVEs.
-  The most significant: **CVE-2026-98432** (Linux kernel TCP use-after-free, unauthenticated
-  remote root, CVSS 9.8, published 2026-10-15 — roughly one month before capture).
-- **12-rung local root ladder.** `privesc` runs checks for PwnKit, DirtyPipe, Baron Samedit,
-  polkit dbus race, DirtyCow, sudo bypass, overlay escapes, sudoedit, nf_tables, Looney Tunables,
-  OverlayFS xattr, and runc escape — each with a version check and a weaponized runner (gcc builds,
-  splice(2) via ctypes, madvise+/proc/self/mem race, dbus-send kill).
+  12 local privilege escalation, 10 remote service exploitation, and 10 novel 2026 CVEs
+  (including 2 additional kernel LPEs). The most significant: **CVE-2026-98432** (Linux kernel
+  TCP use-after-free, kernel CNA CVSS 9.8, published 2026-10-15 — roughly three weeks before
+  capture).
+- **12-rung local root ladder** (pre-2026) **+ 2 novel 2026 kernel LPEs** (Copy Fail, pedit COW).
+  `privesc` runs checks for PwnKit, DirtyPipe, Baron Samedit, polkit dbus race, DirtyCow, sudo
+  bypass, overlay escapes, sudoedit, nf_tables, Looney Tunables, OverlayFS xattr, and runc escape —
+  each with a version check; five with weaponized runners (gcc builds, splice(2) via ctypes,
+  madvise+/proc/self/mem race, dbus-send kill).
 - **Self-spreads.** SSH `propagate` (peer/direct mode with relay, deadman-provisioned), plus a
   sequential remote exploit chain and a `sprawl` credential-harvesting module → wormable.
 - **Process injection without disk or new processes.** `shinject` (ptrace → remote mmap RWX → 
@@ -90,7 +94,7 @@ loaded at runtime (`extload`/`extcall`/`extlist`/`extunload`) from an encrypted 
 | Module | Role |
 |---|---|
 | `agent` | C2 beacon, ~80-verb RAT dispatch, in-memory execution, persistence, deadman |
-| `exploits` | 32-CVE exploit chain (13 remote + 12 local privesc + 7 novel 2026) |
+| `exploits` | 32-CVE exploit chain (10 remote + 12 local privesc + 10 novel 2026 incl. 2 kernel LPE) |
 | `steal` | Browser credentials, cloud/dev secrets, AI-assistant tokens, shell histories |
 | `cryptokeys` | Cryptocurrency wallet / keystore / seed extraction |
 | `bip39` | Mnemonic detection + API-key regex scanning + classification |
@@ -116,7 +120,7 @@ loaded at runtime (`extload`/`extcall`/`extlist`/`extunload`) from an encrypted 
   (view/extend/clear expiry), `endpoints` (rewrite C2 list in-place)
 - **Ghost:** `ghost_status`, `ghost_wake`, `ghost_pull` (dormancy + encrypted knowledge pack)
 - **Troll:** `troll` (desktop notify-send + TTS "pwned by s1ngularity")
-- **Seven-deadly-sins codenames:** `avaritia`, `luxuria`, `invidia`, `superbia`, `gula`, `acedia`
+- **Deadly-sins codenames (6 of 7; `ira` absent):** `avaritia`, `luxuria`, `invidia`, `superbia`, `gula`, `acedia`
   (appear in the dispatch table alongside the named modules; likely composite aliases)
 
 ---
@@ -205,7 +209,7 @@ The **`hello` beacon was captured decrypted** in the lab (plaintext JSON inside 
 ```
 
 Key points: `t` = verb (`hello`); `token` = the PSK (registration auth); `e2e":null` = the optional
-E2E layer is off; `modules` enumerates the bot's full capability set (the seven-sins codenames among
+E2E layer is off; `modules` enumerates the bot's full capability set (the sins codenames among
 them). **Config fields** (in `agent.json`): `endpoints`, `psk`, `pin`, `pin_web`, `sleep`, `ttl_days`,
 `orphan_days`, `id`, `name`, `e2e`.
 
@@ -246,9 +250,7 @@ flow — newline-delimited JSON over the pinned-TLS connection:
 
 So the C2 is a **JSON command bus with module-based tasking**, and a server needs only `hello_ok` + a `task`
 reply to drive a bot. Validated with a benign `id` task (dispatched, structured result returned); no real
-capability module was run. **Implication for a collector:** the entire bot-facing protocol is now
-reproducible — a sybil is fully *implementable*; whether it can *register* depends only on whether the real
-C2 validates the `token`/PSK (our fake server did not need to).
+capability module was run.
 
 ---
 
@@ -290,7 +292,7 @@ Node.js, Nginx, and **Log4Shell** (JNDI probe injection across User-Agent/X-Api-
 | CVE-2021-3493 | Ubuntu OverlayFS xattr | `check_3493` | Check + userns xattr chain |
 | CVE-2024-21626 | runc container escape | `check_runc21626` | Version + container detection (no blind breakout) |
 
-**Remote service exploitation (13):**
+**Remote service exploitation (10 CVEs + 3 non-CVE):**
 
 | CVE | Component | In s1n as |
 |---|---|---|
@@ -308,19 +310,19 @@ Node.js, Nginx, and **Log4Shell** (JNDI probe injection across User-Agent/X-Api-
 | — | L2 MAC resolve via ARP/neigh | `check_mac` |
 | — | BlueBorne/BlueFrag L2 BT probe | `check_btfrag` — needs BT adapter + proximity |
 
-**Novel 2026 CVEs (7) — the operational-currency signature:**
+**Novel 2026 CVEs (10) — the operational-currency signature:**
 
 | CVE | In s1n as | Notes |
 |---|---|---|
-| **CVE-2026-98432** | `tcprace` | Linux kernel TCP use-after-free → remote root (CVSS 9.8), published 2026-10-15 |
+| **CVE-2026-98432** | `tcprace` | Linux kernel TCP use-after-free — race in inet_opt handling; kernel CNA CVSS 9.8 (Feedly 5.9), published 2026-10-15 |
 | CVE-2026-24061 | `check_telnetd` | telnetd |
 | CVE-2026-109618 | `check_php2shell` | PHP OOM (Oct 2026 emergency release) |
 | CVE-2026-109619 | `check_php2shell` | PHP UAF (Oct 2026 emergency release) |
 | CVE-2026-111497 | `check_node2shell` | Node.js |
 | CVE-2026-42945 | `check_nginx2shell` | Nginx |
 | CVE-2026-42533 | `check_nginx42533` | Nginx (second CVE) |
-| CVE-2026-31431 | `check_copyfail` | PostgreSQL COPY |
-| CVE-2026-46331 | `check_peditcow` | pedit |
+| CVE-2026-31431 | `check_copyfail` | Linux kernel algif_aead "Copy Fail" (LPE, CVSS 7.8) |
+| CVE-2026-46331 | `check_peditcow` | Linux kernel act_pedit "pedit COW" (LPE, RHSB-2026-008) |
 | CVE-2026-64531 | `check_ovswrap` | Open vSwitch |
 
 > **Note:** The binary explicitly contains CVE identifier strings for all 32 entries above (e.g.
@@ -537,23 +539,24 @@ so a cron keeper and a boot hook racing each other still leave exactly one proce
 **Network**
 - E2E record magic **`s1n-e2e`**; `/api/<verb>` HTTPS POST; cert-pinned **:41443** listener
 - DoH `GET /dns-query?dns=<base64url>` to **9.9.9.9**; DNS **TXT**/base32 tunneling
-- Caddy-fronted :443 C2 (config-driven host — not in sample)
+- Caddy-fronted :443 C2 (from code, not observed — config-driven host not in sample)
 
 **Code artifacts / strings**
 - `VER=s1n-1.5`, `E2E_PRIV`/`E2E_PUB`, HKDF labels `code_hash`/`modules_hash`/`knowledge`
-- Seven-deadly-sins module names: `avaritia`, `luxuria`, `invidia`, `superbia`, `gula`, `acedia`
+- Deadly-sins module names (6 of 7; `ira` absent): `avaritia`, `luxuria`, `invidia`, `superbia`, `gula`, `acedia`
 - Config keys: `psk`, `pin`, `pin_web`, `ttl_days`, `orphan_days`, `endpoints`
 
-**CVEs (32 named):** CVE-2026-98432, CVE-2026-24061, CVE-2026-109618, CVE-2026-109619,
+**CVEs (32 exploit handlers; 34 unique CVE identifiers — the overlay row covers 3):**
+CVE-2026-98432, CVE-2026-24061, CVE-2026-109618, CVE-2026-109619,
 CVE-2026-111497, CVE-2026-42945, CVE-2026-42533, CVE-2026-31431, CVE-2026-46331, CVE-2026-64531,
 CVE-2021-4034, CVE-2022-0847, CVE-2021-3156, CVE-2021-3560, CVE-2016-5195, CVE-2019-14287,
-CVE-2023-0386, CVE-2023-22809, CVE-2024-1086, CVE-2023-4911, CVE-2021-3493, CVE-2024-21626,
+CVE-2023-0386, CVE-2023-2640, CVE-2023-32629, CVE-2023-22809, CVE-2024-1086, CVE-2023-4911, CVE-2021-3493, CVE-2024-21626,
 CVE-2021-44228, CVE-2022-22965, CVE-2017-5638, CVE-2019-11043, CVE-2023-46604, CVE-2023-22515,
 CVE-2024-27198, CVE-2022-0543, CVE-2011-2523, CVE-2014-3120.
 
 **C2 / delivery infrastructure:** `87.232.225.129` — loader host (`/agent.bin` x86-64, `/agent.bin.alpine`
-musl) and C2 (seen on `:80` and `:41443`). Delivered via Docker-API exec on 2026-11-07 (the attack campaign
-used wallet/keystore/seed hunting across privileged container `/host` binds).
+musl) and C2 (`:41443` observed; `:443` from code, not observed). Delivered via Docker-API exec on
+2026-11-07 (the attack campaign used wallet/keystore/seed hunting across privileged container `/host` binds).
 
 **Sample:** SHA-256 `42a822dbb4559f954fb9627d64d8c955f50c63cf49423e1af18e4bd092d89e95`.
 
@@ -587,14 +590,13 @@ used wallet/keystore/seed hunting across privileged container `/host` binds).
   the initial IOCs and capability map. (2) **Lab detonation** (2026-11-14): the real sample was run in an
   isolated VM (no uplink) against a local sink — confirming the config schema, pinned TLS 1.3 transport and
   pin format, and capturing the **decrypted `hello` beacon** (which corrected the E2E overstatement). The
-  command channel was driven end-to-end with benign tasks. (3) **Manual source review** (2026-12-05): all
-  six modules' extracted strings were reviewed directly, surfacing the complete 32-CVE list (the automated
+  command channel was driven end-to-end with benign tasks. (3) **LLM-assisted review of extracted strings and disassembly** (2026-12-05): all
+  six modules' extracted string constants were reviewed, surfacing the complete CVE list (the automated
   pass had missed several), the shinject/rop injection primitives, the credential spray module, full
-  wallet-extension IDs, and all API-key regex patterns.
-- **No live C2 contact.** The C2 endpoint `87.232.225.129` was config-driven (recovered from a captured
-  `agent.json` written via Docker-exec on 2026-11-07). The host was down by 2026-11-16. With the fully
-  mapped protocol and the registration credentials, a sybil collector (listen-only fake bot) is feasible
-  if the C2 revives.
+  wallet-extension IDs, and all API-key regex patterns. Spot-checked by hand against the bytecode.
+- **No live C2 contact.** The C2 endpoint `87.232.225.129` was recovered from the observed launch
+  command (`./z 87.232.225.129:41443`), not from a captured config file. The host was down by
+  2026-11-16.
 - **Decompilation was partial.** The Python decompiler (pycdc) produced stubs for most modules (CPython
   3.11 bytecode); the behavioral detail here comes from the complete **bytecode disassembly** and
   **extracted string constants**, not clean source. The strings were the richest signal — module docstrings,
@@ -629,8 +631,9 @@ The agent install directory is `~/.s1n`.
 s1n-1.5 is a **broad, modern, and operationally current** post-exploitation framework. Direct source
 reading (2026-12-05) revealed it is significantly more capable than the initial report conveyed:
 
-- **32 named CVEs** — 12 local privesc with weaponized runners,
-  13 remote service exploits, and 7 novel 2026 CVEs demonstrating active development.
+- **32 named CVEs** — 12 pre-2026 local privesc (5 with weaponized runners),
+  10 remote service exploits (+ 3 non-CVE), and 10 novel 2026 CVEs (including 2 kernel LPEs)
+  demonstrating active development.
 - **Fileless execution primitives** (memexec, shinject, rop) that go well beyond the typical Python RAT —
   ptrace shellcode injection and ROP-chain remote syscalls are techniques from red-team toolkits, not
   commodity malware.
@@ -645,16 +648,16 @@ The Python/PyInstaller form is unusual for this capability level and keeps detec
 The operator ships both a glibc build (needs ≥2.35) and an **`agent.bin.alpine` musl build** (deployed
 first in the loader to cover Alpine/older/embedded systems), so runtime reach is broad.
 
-The seven-deadly-sins codenames (`avaritia`, `luxuria`, `invidia`, `superbia`, `gula`, `acedia`) remain
+The deadly-sins codenames (`avaritia`, `luxuria`, `invidia`, `superbia`, `gula`, `acedia`; `ira` absent) remain
 a distinctive and unpublished signature. They appear in the dispatch table alongside the named modules
 and are likely composite aliases that invoke predefined combinations of the steal/exploit capabilities.
 
 Against our [Heyiwei/LTM2](https://github.com/its-pickle-rickk/Heyiwei) work: s1n is the **broader and
 more alarming specimen** — Heyiwei is a 4-service RAT (shell/exec/push/pull) with no exploit chain, no
 stealer, and no credential spray; s1n is a full post-exploitation framework. Heyiwei remains the **deeper
-protocol analysis** (we broke a bespoke encrypted protocol live and ran a sybil collector); for s1n we
-validated the protocol by detonation, recovered the operator's real credentials, and deployed a dormant
-collector. The C2 (`87.232.225.129`) went dark by 2026-11-16; the collector auto-registers on revival.
+protocol analysis** (we broke a bespoke encrypted protocol live); for s1n we validated the protocol by
+lab detonation and recovered the C2 endpoint from the launch command. The C2 (`87.232.225.129`) went
+dark by 2026-11-16.
 
 ---
 

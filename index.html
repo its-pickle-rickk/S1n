@@ -6,9 +6,9 @@
 <meta name="description" content="Technical analysis of s1n-1.5, a modular Python post-exploitation framework with 32 CVEs, fileless injection, and cert-pinned TLS C2.">
 <meta property="og:type" content="article">
 <meta property="og:title" content="s1n-1.5 — modular Python post-exploitation framework">
-<meta property="og:description" content="32 CVEs, fileless process injection, cert-pinned TLS C2, offline crypto wallet derivation, and the seven deadly sins. Captured on a honeypot, reverse-engineered from source.">
+<meta property="og:description" content="32 CVEs, fileless process injection, cert-pinned TLS C2, offline crypto wallet derivation, and the deadly sins. Captured on a honeypot, reverse-engineered from extracted strings and disassembly.">
 <meta property="og:url" content="https://its-pickle-rickk.github.io/S1n/">
-<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="s1n-1.5 — modular Python post-exploitation framework">
 <meta name="twitter:description" content="32 CVEs, fileless injection, cert-pinned TLS C2, offline crypto theft. Captured and reverse-engineered.">
 <title>s1n-1.5</title>
@@ -157,10 +157,11 @@ a:hover{border-bottom-color:var(--accent)}
     <p class="lede">A modular Python post-exploitation framework &mdash; RAT, self-propagating exploiter, and comprehensive secret stealer under a single encrypted control plane.</p>
     <div class="abstract prose">
       <p>s1n-1.5 is a full-capability Linux implant shipped as a single ~8.6&nbsp;MB PyInstaller ELF. It carries
-      <strong>32 named CVEs</strong> (including a one-month-old kernel RCE), fileless process injection via ptrace
+      <strong>32 named CVEs</strong> (including a three-week-old kernel TCP race), fileless process injection via ptrace
       and ROP chains, offline cryptocurrency wallet derivation with pure-stdlib cryptography, and a cert-pinned
       TLS&nbsp;1.3 C2 channel with DNS/DoH fallback. It was lightly detected (~2/75 at capture), undocumented in
-      public reporting, and its command modules are codenamed after the <strong>seven deadly sins</strong>.</p>
+      public reporting, and its command modules are codenamed after the <strong>deadly sins</strong>
+      (six of the classical seven; <code class="inl">ira</code> is absent).</p>
     </div>
     <div class="facts">
       <span class="fact"><b>32</b> named CVEs</span>
@@ -170,7 +171,7 @@ a:hover{border-bottom-color:var(--accent)}
       <span class="fact">PyInstaller &middot; Python 3.11</span>
       <span class="fact">fileless: ptrace &middot; ROP &middot; memfd</span>
     </div>
-    <h3>The seven deadly sins</h3>
+    <h3>The deadly sins <span style="font-weight:400;font-size:.85em;color:var(--muted)">(ira absent)</span></h3>
     <div class="sins">
       <span class="sin">avaritia</span>
       <span class="sin">luxuria</span>
@@ -189,7 +190,7 @@ a:hover{border-bottom-color:var(--accent)}
     <h2>Six modules, one dispatcher</h2>
     <div class="prose">
       <p>s1n is organized as an <code class="inl">agent</code> core that dispatches to named modules. External
-      modules can be loaded at runtime from an encrypted on-disk store. The seven-deadly-sins codenames appear in
+      modules can be loaded at runtime from an encrypted on-disk store. The deadly-sins codenames appear in
       the dispatch table alongside the named modules &mdash; likely composite aliases that invoke predefined
       combinations of the steal/exploit capabilities.</p>
     </div>
@@ -198,7 +199,7 @@ a:hover{border-bottom-color:var(--accent)}
         <thead><tr><th>Module</th><th>Role</th></tr></thead>
         <tbody>
           <tr><td class="m">agent</td><td>C2 beacon, ~80-verb RAT dispatch, in-memory execution, persistence, deadman</td></tr>
-          <tr><td class="m">exploits</td><td>32-CVE exploit chain (13 remote + 12 local privesc + 7 novel 2026)</td></tr>
+          <tr><td class="m">exploits</td><td>32-CVE exploit chain (10 remote + 12 local privesc + 10 novel 2026 incl. 2 kernel LPE)</td></tr>
           <tr><td class="m">steal</td><td>Browser credentials, cloud/dev secrets, AI-assistant tokens, shell histories</td></tr>
           <tr><td class="m">cryptokeys</td><td>Cryptocurrency wallet / keystore / seed extraction</td></tr>
           <tr><td class="m">bip39</td><td>Mnemonic detection + 20+ API-key regex patterns + classification</td></tr>
@@ -214,9 +215,10 @@ a:hover{border-bottom-color:var(--accent)}
     <h2>32 CVEs &mdash; 2011 to 2026</h2>
     <div class="prose">
       <p>The exploit module runs a sequential chain against discovered targets. The most significant entry is
-      <strong>CVE-2026-98432</strong> &mdash; a Linux kernel TCP use-after-free for unauthenticated remote root
-      (CVSS 9.8), published roughly one month before capture. Twelve local privilege escalation CVEs form
-      an auto-ladder, each with a version check and a weaponized runner.</p>
+      <strong>CVE-2026-98432</strong> &mdash; a Linux kernel TCP use-after-free (kernel CNA CVSS 9.8),
+      published 2026-10-15, roughly three weeks before capture. Twelve pre-2026 local privilege escalation
+      CVEs form an auto-ladder, each with a version check; five with weaponized runners. Two additional
+      2026 kernel LPEs (Copy Fail, pedit COW) appear in the novel&nbsp;2026 section.</p>
     </div>
 
     <h3>Local privilege escalation (12)</h3>
@@ -243,19 +245,23 @@ a:hover{border-bottom-color:var(--accent)}
     <h3>Novel 2026 CVEs</h3>
     <div class="call">
       <p class="h">Operational currency</p>
-      <p>Seven CVEs from 2026, including two PHP emergency releases (Oct 2026) and a kernel TCP RCE
-      (published 2026-10-15). This is not an archived exploit kit &mdash; someone is actively maintaining it.</p>
+      <p>Ten CVEs from 2026, including two PHP emergency releases (Oct 2026), a kernel TCP race
+      (published 2026-10-15), and two kernel LPEs (Copy Fail, pedit COW). This is not an archived
+      exploit kit &mdash; someone is actively maintaining it.</p>
     </div>
     <div class="tw">
       <table class="lin">
         <thead><tr><th>CVE</th><th>Handler</th><th>Notes</th></tr></thead>
         <tbody>
-          <tr><td>CVE-2026-98432</td><td>tcprace</td><td>kernel TCP use-after-free &rarr; remote root (CVSS 9.8)</td></tr>
+          <tr><td>CVE-2026-98432</td><td>tcprace</td><td>kernel TCP use-after-free &mdash; race in inet_opt; kernel CNA CVSS 9.8</td></tr>
+          <tr><td>CVE-2026-24061</td><td>check_sqlsync</td><td>SQL sync</td></tr>
           <tr><td>CVE-2026-109618</td><td>php2shell</td><td>PHP OOM (Oct 2026 emergency release)</td></tr>
           <tr><td>CVE-2026-109619</td><td>php2shell</td><td>PHP UAF (Oct 2026 emergency release)</td></tr>
           <tr><td>CVE-2026-111497</td><td>node2shell</td><td>Node.js</td></tr>
           <tr><td>CVE-2026-42945</td><td>nginx2shell</td><td>Nginx</td></tr>
-          <tr><td>CVE-2026-31431</td><td>copyfail</td><td>PostgreSQL COPY</td></tr>
+          <tr><td>CVE-2026-42533</td><td>check_cephxor</td><td>CephX authentication</td></tr>
+          <tr><td>CVE-2026-31431</td><td>check_copyfail</td><td>Linux kernel algif_aead &ldquo;Copy Fail&rdquo; (LPE, CVSS 7.8)</td></tr>
+          <tr><td>CVE-2026-46331</td><td>check_peditcow</td><td>Linux kernel act_pedit &ldquo;pedit COW&rdquo; (LPE, RHSB-2026-008)</td></tr>
           <tr><td>CVE-2026-64531</td><td>ovswrap</td><td>Open vSwitch</td></tr>
         </tbody>
       </table>
@@ -442,13 +448,17 @@ alert tcp any any -&gt; any <span class="nm">41443</span> (msg:<span class="st">
     <h2>Indicators of compromise</h2>
     <dl class="ioc">
       <dt>C2 / delivery</dt>
-      <dd>87.232.225.129 &mdash; loader (<code class="inl">/agent.bin</code>, <code class="inl">/agent.bin.alpine</code>) and C2 (:80, :41443)</dd>
+      <dd>87.232.225.129 &mdash; loader (<code class="inl">/agent.bin</code>, <code class="inl">/agent.bin.alpine</code>), C2 :41443 (observed), :443 (from code, not observed)</dd>
       <dt>Protocol markers</dt>
       <dd><code class="inl">s1n-e2e</code> record magic &middot; <code class="inl">/api/&lt;verb&gt;</code> HTTPS POST &middot; cert-pinned :41443 &middot; DNS TXT/base32 tunneling</dd>
       <dt>Host artifacts</dt>
       <dd><code class="inl">~/.s1n/</code> &middot; <code class="inl">systemd-resolved-helper.desktop</code> &middot; <code class="inl">c2-un-*</code> systemd units &middot; <code class="inl">/tmp/.ss.png</code> &middot; <code class="inl">knowledge.enc</code> &middot; <code class="inl">ghost_dir</code> &middot; <code class="inl"># exported by sky c2</code></dd>
       <dt>Cookie export</dt>
       <dd><code class="inl"># exported by sky c2</code> header in Netscape cookies.txt</dd>
+      <dt>Attribution strings</dt>
+      <dd><code class="inl">pwned by s1ngularity</code> &middot; <code class="inl">exported by sky c2</code> &middot; <code class="inl">c2bof</code> &middot; <code class="inl">__c2py__</code></dd>
+      <dt>Dates</dt>
+      <dd>Captured 2026-11-07. C2 dark by 2026-11-16. Analysis published 2026-12-05.</dd>
       <dt>Sample</dt>
       <dd><span class="hash">42a822dbb4559f954fb9627d64d8c955f50c63cf49423e1af18e4bd092d89e95 <button class="cp" data-copy="sha">copy</button></span></dd>
     </dl>
