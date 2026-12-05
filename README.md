@@ -38,7 +38,7 @@ transports and an **optional** bespoke end-to-end layer (X25519 + HKDF-SHA256 + 
 ## Key findings
 
 - **Framework, not a bot.** Six cooperating modules (`agent`, `exploits`, `steal`, `cryptokeys`,
-  `bip39`, `dnsframe`) behind a ~70-verb RAT dispatcher with runtime-loadable external modules.
+  `bip39`, `dnsframe`) behind a 62-verb RAT dispatcher with runtime-loadable external modules.
 - **34 named CVEs, spanning 2011–2026.** The exploit module explicitly names 34 CVEs —
   14 local privilege escalation (the overlay row covers 3), 10 remote service exploitation, and 10 novel 2026 CVEs
   (including 3 kernel LPEs). The most significant: **CVE-2026-98432** (Linux kernel
@@ -94,7 +94,7 @@ loaded at runtime (`extload`/`extcall`/`extlist`/`extunload`) from an encrypted 
 
 | Module | Role |
 |---|---|
-| `agent` | C2 beacon, ~70-verb RAT dispatch, in-memory execution, persistence, deadman |
+| `agent` | C2 beacon, 62-verb RAT dispatch, in-memory execution, persistence, deadman |
 | `exploits` | 34-CVE exploit chain (10 remote + 14 local privesc + 10 novel 2026 incl. 3 kernel LPE) |
 | `steal` | Browser credentials, cloud/dev secrets, AI-assistant tokens, shell histories |
 | `cryptokeys` | Cryptocurrency wallet / keystore / seed extraction |
@@ -578,9 +578,12 @@ CVE-2024-27198, CVE-2022-0543, CVE-2011-2523, CVE-2014-3120.
     and `verify_mode=CERT_NONE` (cert-pinning in application code), so the ClientHello carries
     **no SNI**. The `:443` primary path uses `check_hostname=True` against the system CA store
     (§3.1), which adds SNI — its JA3/JA4 will differ.
-  - **Caveat:** this fingerprint is generic to the bundled Python 3.11 ssl / OpenSSL runtime with
-    those settings, not unique to s1n. Combine with destination (`:41443`) + no-SNI + periodic
-    fixed-interval reconnects for high-confidence detection.
+  - **Caveat:** the ClientHello offers TLS 1.0–1.3 and OpenSSL's full default cipher list (31 suites
+    including RSA key exchange and CBC-SHA). Stock CPython 3.11 restricts to TLS 1.2+ and a narrower
+    list, so this fingerprint comes from the PyInstaller-bundled OpenSSL runtime, not Python's defaults.
+    It is more distinctive than generic Python 3.11, but still not unique to s1n — any application
+    linking the same OpenSSL build with `check_hostname=False` would match. Combine with destination
+    (`:41443`) + no-SNI + periodic fixed-interval reconnects for high-confidence detection.
   - **Verification:** a sanitized ClientHello PCAP is at [`detection/s1n_clienthello.pcap`](detection/s1n_clienthello.pcap)
     (lab IPs only, MACs zeroed). Open it with any JA3 tool to independently verify the hash.
 - **Host/EDR:** the `systemd-resolved-helper.desktop` autostart + a `c2-un-*` transient systemd unit;
@@ -601,7 +604,7 @@ CVE-2024-27198, CVE-2022-0543, CVE-2011-2523, CVE-2014-3120.
 
 ## 9. Methodology & limitations
 
-- **Three-pass analysis.** (1) **Automated extraction** (2026-11-10 through 2026-11-16): PyInstaller-extracted
+- **Four-pass analysis.** (1) **Automated extraction** (2026-11-10 through 2026-11-16): PyInstaller-extracted
   bytecode, disassembly, and strings were processed via an automated pipeline on an isolated box, producing
   the initial IOCs and capability map. (2) **Lab detonation** (2026-11-14): the real sample was run in an
   isolated VM (no uplink) against a local sink — confirming the config schema, pinned TLS 1.3 transport and
@@ -610,6 +613,9 @@ CVE-2024-27198, CVE-2022-0543, CVE-2011-2523, CVE-2014-3120.
   six modules' extracted string constants were reviewed, surfacing the complete CVE list (the automated
   pass had missed several), the shinject/rop injection primitives, the credential spray module, full
   wallet-extension IDs, and all API-key regex patterns. Spot-checked by hand against the bytecode.
+  (4) **TLS fingerprint capture** (2026-12-05): second lab detonation of the real sample on victim2 against a
+  TLS sink with tcpdump, capturing the ClientHello for JA3/JA4 extraction. The PCAP is published for
+  independent verification.
 - **No live C2 contact.** The C2 endpoint `87.232.225.129` was recovered from the observed launch
   command (`./z 87.232.225.129:41443`), not from a captured config file. The host was down by
   2026-11-16.
@@ -650,9 +656,11 @@ s1n-1.5 is a **broad, modern, and operationally current** post-exploitation fram
   10 remote service exploits (+ 3 non-CVE), and 10 novel 2026 CVEs (including 3 kernel LPEs)
   demonstrating active development.
 - **Fileless execution primitives** (memexec, shinject, rop) that go well beyond the typical Python RAT —
-  ptrace-based shellcode injection into a remote process (cf. Cobalt Strike's `shinject` Beacon command)
-  and ROP-chain remote syscalls for memfd_create without touching disk (cf. Sliver's in-memory execution).
-  These are red-team-framework techniques, not commodity malware.
+  `shinject` does ptrace-based shellcode injection into a remote process (analogous to Cobalt Strike's
+  Windows `shinject`, same idea via ptrace instead of CreateRemoteThread); `memexec` loads ELF .so via
+  memfd_create + dlopen (analogous to Sliver's in-memory execution / BOF loading); `rop` runs remote
+  syscalls through libc gadgets with no executable mapping at all. Red-team-framework techniques, not
+  commodity malware.
 - **Offline cryptocurrency derivation** with pure-stdlib secp256k1/keccak256/RIPEMD-160/BIP32 — an
   operationally sophisticated design that avoids leaving network traces on the victim.
 - **9 browser wallet extensions targeted by Chrome ID**, with MetaMask vault decryption built in.

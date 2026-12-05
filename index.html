@@ -167,7 +167,7 @@ a:hover{border-bottom-color:var(--accent)}
     <div class="facts">
       <span class="fact"><b>34</b> named CVEs</span>
       <span class="fact"><span class="s">~2/75</span> VT at capture</span>
-      <span class="fact"><b>6</b> modules &middot; ~70 verbs</span>
+      <span class="fact"><b>6</b> modules &middot; 62 verbs</span>
       <span class="fact">cert-pinned TLS 1.3 &middot; X25519 + AES-GCM E2E</span>
       <span class="fact">PyInstaller &middot; Python 3.11</span>
       <span class="fact">fileless: ptrace &middot; ROP &middot; memfd</span>
@@ -199,7 +199,7 @@ a:hover{border-bottom-color:var(--accent)}
       <table>
         <thead><tr><th>Module</th><th>Role</th></tr></thead>
         <tbody>
-          <tr><td class="m">agent</td><td>C2 beacon, ~70-verb RAT dispatch, in-memory execution, persistence, deadman</td></tr>
+          <tr><td class="m">agent</td><td>C2 beacon, 62-verb RAT dispatch, in-memory execution, persistence, deadman</td></tr>
           <tr><td class="m">exploits</td><td>34-CVE exploit chain (10 remote + 14 local privesc + 10 novel 2026 incl. 3 kernel LPE)</td></tr>
           <tr><td class="m">steal</td><td>Browser credentials, cloud/dev secrets, AI-assistant tokens, shell histories</td></tr>
           <tr><td class="m">cryptokeys</td><td>Cryptocurrency wallet / keystore / seed extraction</td></tr>
@@ -275,9 +275,12 @@ a:hover{border-bottom-color:var(--accent)}
     <h2>Fileless execution &mdash; no disk, no new process</h2>
     <div class="prose">
       <p>Three in-memory execution primitives that go well beyond the typical Python RAT:
-      ptrace-based shellcode injection into a remote process (cf.&nbsp;Cobalt Strike&rsquo;s
-      <code class="inl">shinject</code>) and ROP-chain remote syscalls for memfd_create
-      (cf.&nbsp;Sliver&rsquo;s in-memory execution). Red-team-framework techniques, not commodity malware.</p>
+      <code class="inl">shinject</code> does ptrace-based shellcode injection (analogous to Cobalt
+      Strike&rsquo;s Windows <code class="inl">shinject</code>, same idea via ptrace);
+      <code class="inl">memexec</code> loads ELF&nbsp;.so via memfd_create + dlopen (analogous to
+      Sliver&rsquo;s in-memory execution / BOF loading); <code class="inl">rop</code> runs remote
+      syscalls through libc gadgets with no executable mapping at all. Red-team-framework techniques,
+      not commodity malware.</p>
     </div>
     <div class="tw">
       <table>
@@ -420,8 +423,10 @@ a:hover{border-bottom-color:var(--accent)}
       (lab-captured from the glibc x86_64 build; the Alpine/musl build may differ):
       JA3&nbsp;<code class="inl">c12b4ccd5320bbb380ca1a9df90f771d</code>,
       JA4&nbsp;<code class="inl">t13i311000_e8f1e7e78f70_d41ae481755e</code> &mdash;
-      no SNI, 31 ciphers, 10 extensions. These are generic to the bundled Python&nbsp;3.11
-      ssl&thinsp;/&thinsp;OpenSSL runtime (not unique to s1n); pair with <code class="inl">:41443</code>
+      no SNI, 31 ciphers (including RSA key exchange and CBC-SHA), 10 extensions. The ClientHello offers
+      TLS&nbsp;1.0&ndash;1.3 with OpenSSL&rsquo;s full default cipher list &mdash; stock CPython&nbsp;3.11
+      restricts to TLS&nbsp;1.2+, so this comes from the PyInstaller-bundled OpenSSL, not Python&rsquo;s
+      defaults. More distinctive than generic Python, but not unique to s1n. Pair with <code class="inl">:41443</code>
       + no-SNI + periodic reconnects for high confidence. The <code class="inl">:443</code> primary path
       sends SNI (system CA store), so its fingerprints differ.
       A sanitized ClientHello PCAP is at <a href="detection/s1n_clienthello.pcap">s1n_clienthello.pcap</a>
