@@ -413,11 +413,15 @@ a:hover{border-bottom-color:var(--accent)}
     <span class="kick">08 &middot; Detection</span>
     <h2>Signatures</h2>
     <div class="prose">
-      <p>The primary C2 is pinned TLS, so the payload is usually encrypted. The best passive network
-      indicator is the bot&rsquo;s <strong>JA3/JA4 TLS fingerprint</strong> (lab-captured):
+      <p>The primary C2 is pinned TLS, so the payload is usually encrypted.
+      <strong>TLS fingerprints</strong> for the <code class="inl">:41443</code> cert-pinned fallback path
+      (lab-captured from the glibc x86_64 build; the Alpine/musl build may differ):
       JA3&nbsp;<code class="inl">c12b4ccd5320bbb380ca1a9df90f771d</code>,
       JA4&nbsp;<code class="inl">t13i311000_e8f1e7e78f70_d41ae481755e</code> &mdash;
-      Python&nbsp;3.11 ssl&thinsp;/&thinsp;OpenSSL defaults with no SNI and cert-pinning in application code.
+      no SNI, 31 ciphers, 10 extensions. These are generic to the bundled Python&nbsp;3.11
+      ssl&thinsp;/&thinsp;OpenSSL runtime (not unique to s1n); pair with <code class="inl">:41443</code>
+      + no-SNI + periodic reconnects for high confidence. The <code class="inl">:443</code> primary path
+      sends SNI (system CA store), so its fingerprints differ.
       Network rules also target the <code class="inl">s1n-e2e</code> magic (when the optional E2E layer
       is enabled), the non-standard <code class="inl">:41443</code> fallback port, and the
       <code class="inl">/api/</code> path.
@@ -430,13 +434,17 @@ a:hover{border-bottom-color:var(--accent)}
     flow:established; content:<span class="st">"s1n-e2e"</span>; fast_pattern;
     classtype:trojan-activity; sid:<span class="nm">9100001</span>; rev:1;)
 
-alert tls any any -&gt; any any (msg:<span class="st">"s1n-1.5 TLS ClientHello (JA3 match)"</span>;
-    ja3.hash; content:<span class="st">"c12b4ccd5320bbb380ca1a9df90f771d"</span>;
-    classtype:trojan-activity; sid:<span class="nm">9100003</span>; rev:1;)
-
 alert tcp any any -&gt; any <span class="nm">41443</span> (msg:<span class="st">"s1n-1.5 possible cert-pinned fallback C2 (:41443)"</span>;
     flow:to_server,established; content:<span class="st">"|16 03|"</span>; depth:<span class="nm">2</span>;
-    classtype:bad-unknown; sid:<span class="nm">9100002</span>; rev:<span class="nm">2</span>;)</code></pre>
+    classtype:bad-unknown; sid:<span class="nm">9100002</span>; rev:<span class="nm">2</span>;)
+
+alert tls any any -&gt; any <span class="nm">41443</span> (msg:<span class="st">"s1n-1.5 cert-pinned fallback JA3 + :41443"</span>;
+    ja3.hash; content:<span class="st">"c12b4ccd5320bbb380ca1a9df90f771d"</span>;
+    classtype:trojan-activity; sid:<span class="nm">9100003</span>; rev:<span class="nm">2</span>;)
+
+alert tls any any -&gt; any any (msg:<span class="st">"s1n-1.5 possible TLS ClientHello (JA3, triage)"</span>;
+    ja3.hash; content:<span class="st">"c12b4ccd5320bbb380ca1a9df90f771d"</span>;
+    classtype:bad-unknown; sid:<span class="nm">9100004</span>; rev:1;)</code></pre>
     </div>
     <div class="code">
       <div class="cap"><span class="tag">yara</span> <a href="detection/s1n.yar">s1n.yar</a> &middot; excerpt &mdash; full rule has additional strings <span class="sp"></span><button class="cp" data-copy="yara">copy</button></div>

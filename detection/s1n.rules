@@ -11,20 +11,29 @@ alert tcp any any -> any any (msg:"s1n-1.5 E2E record magic (s1n-e2e)"; \
     classtype:trojan-activity; reference:url,github.com/its-pickle-rickk/S1n; \
     sid:9100001; rev:1;)
 
-# 2) JA3 hash of the s1n bot's TLS ClientHello (Python 3.11 ssl / OpenSSL, no SNI,
-#    check_hostname=False — the bundled PyInstaller runtime). Best passive indicator
-#    for the pinned-TLS channel on any port. NOTE: this JA3 is shared with other Python
-#    ssl clients using the same defaults; combine with destination (:41443, :443) + no-SNI
-#    + periodic fixed-interval reconnects for high-confidence detection.
-alert tls any any -> any any (msg:"s1n-1.5 TLS ClientHello (JA3 match)"; \
-    ja3.hash; content:"c12b4ccd5320bbb380ca1a9df90f771d"; \
-    classtype:trojan-activity; reference:url,github.com/its-pickle-rickk/S1n; \
-    threshold:type limit, track by_src, seconds 300, count 1; \
-    sid:9100003; rev:1;)
-
-# 3) Cert-pinned fallback C2 listener port — triage only (fires on any TLS to :41443)
+# 2) Cert-pinned fallback C2 listener port — triage only (fires on any TLS to :41443)
 alert tcp any any -> any 41443 (msg:"s1n-1.5 possible cert-pinned fallback C2 (:41443)"; \
     flow:to_server,established; content:"|16 03|"; depth:2; \
     classtype:bad-unknown; reference:url,github.com/its-pickle-rickk/S1n; \
     threshold:type limit, track by_src, seconds 300, count 1; \
     sid:9100002; rev:2;)
+
+# 3) JA3 + :41443 — high-confidence match for the cert-pinned fallback path.
+#    Captured from the glibc x86_64 build (42a822db); the Alpine/musl build may differ.
+#    This fingerprint covers the :41443 path only (check_hostname=False, no SNI).
+#    The :443 primary path uses the system CA store with check_hostname=True (sends SNI),
+#    so its JA3/JA4 will differ. Requires ja3 fingerprinting enabled in suricata.yaml.
+alert tls any any -> any 41443 (msg:"s1n-1.5 cert-pinned fallback JA3 + :41443"; \
+    ja3.hash; content:"c12b4ccd5320bbb380ca1a9df90f771d"; \
+    classtype:trojan-activity; reference:url,github.com/its-pickle-rickk/S1n; \
+    threshold:type limit, track by_src, seconds 300, count 1; \
+    sid:9100003; rev:2;)
+
+# 4) JA3 alone on any port — triage only. This hash is generic to Python 3.11 ssl /
+#    OpenSSL with check_hostname=False and no SNI; it is not unique to s1n. Pair with
+#    no-SNI + periodic fixed-interval reconnects for higher confidence.
+alert tls any any -> any any (msg:"s1n-1.5 possible TLS ClientHello (JA3, triage)"; \
+    ja3.hash; content:"c12b4ccd5320bbb380ca1a9df90f771d"; \
+    classtype:bad-unknown; reference:url,github.com/its-pickle-rickk/S1n; \
+    threshold:type limit, track by_src, seconds 300, count 1; \
+    sid:9100004; rev:1;)

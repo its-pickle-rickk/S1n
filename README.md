@@ -570,13 +570,17 @@ CVE-2024-27198, CVE-2022-0543, CVE-2011-2523, CVE-2014-3120.
   TLS1.3 to **:41443** that **pins a self-signed cert**, no SNI, periodic fixed-interval reconnects (the
   beacon loop). The `s1n-e2e` magic is on the wire **only** when the optional E2E layer is enabled. Also:
   sustained **base32 TXT** volume to one resolver (the `dns://`/`doh://` fallback).
-  **TLS fingerprints** (lab-detonated, Python 3.11 ssl / OpenSSL — the bundled PyInstaller runtime):
+  **TLS fingerprints** (lab-detonated from the glibc x86_64 build `42a822db`; the Alpine/musl
+  build bundles a different OpenSSL and may produce different hashes):
   - **JA3:** `c12b4ccd5320bbb380ca1a9df90f771d`
   - **JA4:** `t13i311000_e8f1e7e78f70_d41ae481755e`
-  - Notable: **no SNI** (`server_hostname=None`), 31 cipher suites (TLS 1.3 + 1.2), 10 extensions.
-    This is the default Python `ssl.create_default_context()` fingerprint with `check_hostname`
-    disabled and `verify_mode=CERT_NONE` (cert-pinning is done in application code, not by OpenSSL).
-    The JA3/JA4 pair is the best passive network indicator for this channel.
+  - **Scope: the `:41443` cert-pinned fallback path only.** That path sets `check_hostname=False`
+    and `verify_mode=CERT_NONE` (cert-pinning in application code), so the ClientHello carries
+    **no SNI**. The `:443` primary path uses `check_hostname=True` against the system CA store
+    (§3.1), which adds SNI — its JA3/JA4 will differ.
+  - **Caveat:** this fingerprint is generic to the bundled Python 3.11 ssl / OpenSSL runtime with
+    those settings, not unique to s1n. Combine with destination (`:41443`) + no-SNI + periodic
+    fixed-interval reconnects for high-confidence detection.
 - **Host/EDR:** the `systemd-resolved-helper.desktop` autostart + a `c2-un-*` transient systemd unit;
   reads of browser "Safe Storage" + `~/.config/{openai,anthropic}` + `~/.aws/credentials` in one
   process; `knowledge.enc` / `ghost_dir` on disk.
@@ -586,8 +590,10 @@ CVE-2024-27198, CVE-2022-0543, CVE-2011-2523, CVE-2014-3120.
   against the raw binary yields **zero matches** (confirmed). Run the identity rule (`s1n_framework`)
   against **PyInstaller-extracted modules or process memory**; detect the packed file either by the
   generic PyInstaller container (then unpack + rescan) or by hash.
-- **Suricata:** rules in [`detection/s1n.rules`](detection/s1n.rules) (content `s1n-e2e`, fallback `:41443`). Caveat: the primary C2 is
-  pinned TLS, so the payload is usually encrypted — these fire on the `peer://`/plaintext/MITM paths.
+- **Suricata:** rules in [`detection/s1n.rules`](detection/s1n.rules): `s1n-e2e` content match, JA3 + `:41443`
+  (high-confidence), JA3-only triage, and fallback-port triage. The JA3 rules require `ja3` fingerprinting
+  enabled in `suricata.yaml`. The primary C2 is pinned TLS, so the payload is usually encrypted —
+  the content rule fires on the `peer://`/plaintext/MITM paths.
 
 ---
 
