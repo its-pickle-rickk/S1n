@@ -35,7 +35,7 @@ rule s1n_framework
         $sin2 = "luxuria" ascii
         $sin3 = "invidia" ascii
         $sin4 = "superbia" ascii
-        $sin5 = "gula" ascii fullword
+        $sin5 = "gula" ascii
         $sin6 = "acedia" ascii
 
         // attribution strings
@@ -57,7 +57,7 @@ rule s1n_framework
         // no file-format gate: match pyc, memory, or uncompressed forms
         ( $ver and $magic ) or
         ( $magic and ($e2e_priv or $e2e_pub) ) or
-        ( 4 of ($sin*) ) or
+        ( 4 of ($sin1, $sin2, $sin3, $sin4, $sin6) ) or
         ( any of ($attr*) and any of ($sin*) ) or
         ( $magic and 2 of ($m*) )
 }

@@ -10,7 +10,8 @@
 **s1n-1.5** is a modular Linux post-exploitation framework written in Python and shipped as a
 single ~8.6 MB PyInstaller ELF. Unlike the C/Go commodity (Mirai/Gafgyt) that dominates honeypot
 captures, s1n is a full **RAT + self-propagating exploiter + comprehensive credential/crypto
-stealer** under a single encrypted control plane. It is lightly detected (~2/75 at capture),
+stealer** under a single encrypted control plane. It is lightly detected (~2/75 on VirusTotal at
+capture, 2026-11-07),
 undocumented in public reporting, and — notably — **operationally current**: its exploit set
 reaches from the 2011 vsftpd 2.3.4 backdoor to **CVE-2026-98432**, a Linux-kernel TCP use-after-free
 (kernel CNA CVSS 9.8) published roughly three weeks before capture.
@@ -38,8 +39,8 @@ transports and an **optional** bespoke end-to-end layer (X25519 + HKDF-SHA256 + 
 
 - **Framework, not a bot.** Six cooperating modules (`agent`, `exploits`, `steal`, `cryptokeys`,
   `bip39`, `dnsframe`) behind a ~80-verb RAT dispatcher with runtime-loadable external modules.
-- **32 named CVEs, spanning 2011–2026.** The exploit module explicitly names 32 CVEs —
-  12 local privilege escalation, 10 remote service exploitation, and 10 novel 2026 CVEs
+- **34 named CVEs, spanning 2011–2026.** The exploit module explicitly names 34 CVEs —
+  14 local privilege escalation (the overlay row covers 3), 10 remote service exploitation, and 10 novel 2026 CVEs
   (including 2 additional kernel LPEs). The most significant: **CVE-2026-98432** (Linux kernel
   TCP use-after-free, kernel CNA CVSS 9.8, published 2026-10-15 — roughly three weeks before
   capture).
@@ -54,7 +55,7 @@ transports and an **optional** bespoke end-to-end layer (X25519 + HKDF-SHA256 + 
   shellcode, x86_64) and `rop` (ROP-stepped remote syscalls through libc gadgets, no injected code).
   `memexec` (memfd_create → dlopen in-process BOF). All fileless.
 - **Modern secret theft.** 7 Chromium-family browsers + Firefox + 9 Android browsers (by package name),
-  MetaMask vault decryption (PBKDF2-SHA256 600k + AES-GCM), 10 crypto wallet browser extensions
+  MetaMask vault decryption (PBKDF2-SHA256 600k + AES-GCM), 9 crypto wallet browser extensions
   (with Chrome extension IDs), SSH/AWS/GCP/Kubernetes/Docker/Git/AI-assistant tokens, 20+ API-key
   regex patterns, shell histories, messaging apps (Discord/Slack/Telegram/Steam), and **pure-stdlib
   secp256k1/keccak256/RIPEMD-160/BIP32** for offline key→address derivation (no network calls from
@@ -78,7 +79,7 @@ transports and an **optional** bespoke end-to-end layer (X25519 + HKDF-SHA256 + 
 | Packaging | PyInstaller one-file, **Python 3.11**, stripped ELF x86-64 |
 | Size | 9,068,800 bytes (~8.6 MB) |
 | SHA-256 | `42a822dbb4559f954fb9627d64d8c955f50c63cf49423e1af18e4bd092d89e95` |
-| Detection at capture | ~2/75 |
+| Detection at capture | ~2/75 on VirusTotal (2026-11-07) |
 | Public reporting | None found |
 
 The low detection rate is consistent with both the PyInstaller format (little native-code signal
@@ -94,13 +95,13 @@ loaded at runtime (`extload`/`extcall`/`extlist`/`extunload`) from an encrypted 
 | Module | Role |
 |---|---|
 | `agent` | C2 beacon, ~80-verb RAT dispatch, in-memory execution, persistence, deadman |
-| `exploits` | 32-CVE exploit chain (10 remote + 12 local privesc + 10 novel 2026 incl. 2 kernel LPE) |
+| `exploits` | 34-CVE exploit chain (10 remote + 14 local privesc + 10 novel 2026 incl. 2 kernel LPE) |
 | `steal` | Browser credentials, cloud/dev secrets, AI-assistant tokens, shell histories |
 | `cryptokeys` | Cryptocurrency wallet / keystore / seed extraction |
 | `bip39` | Mnemonic detection + API-key regex scanning + classification |
 | `dnsframe` | DNS-tunnel (TXT/base32) exfiltration transport |
 
-### RAT command surface (complete dispatch table, from direct source reading)
+### RAT command surface (complete dispatch table)
 
 - **Execution / in-memory:** `memexec` (ELF .so via memfd_create → dlopen, BOF semantics),
   `shinject` (ptrace shellcode injection, x86_64), `rop` (ROP-stepped remote syscalls via libc
@@ -155,10 +156,10 @@ Command verbs on the channel: **`hello`**, **`task`**, **`result`**, **`ask`**, 
 
 ### 3.2 Optional end-to-end cryptography
 
-> **Lab-validated correction.** This E2E layer is **optional and was OFF** in the captured deployment.
-> A live detonation showed the default C2 channel is **plaintext JSON over the pinned TLS 1.3 transport**
-> (the `hello` beacon carried `"e2e":null`). The `s1n-e2e` crypto below **exists in the binary** and can
-> be enabled via the config `e2e` field, but it is **not** the default channel encryption — TLS is.
+> This E2E layer is **optional and was OFF** in the captured deployment. Lab detonation confirmed the
+> default C2 channel is **plaintext JSON over the pinned TLS 1.3 transport** (the `hello` beacon carried
+> `"e2e":null`). The `s1n-e2e` crypto below **exists in the binary** and can be enabled via the config
+> `e2e` field, but it is **not** the default channel encryption — TLS is.
 
 When enabled, s1n wraps messages in its own authenticated-encryption layer (`_e2e_init` / `_e2e_key_from`).
 The key schedule is grounded in the bytecode (constants read literally; absent items were left out):
@@ -273,7 +274,7 @@ Confluence, TeamCity, Spring4Shell, Struts2 OGNL with `Runtime.exec(String[])` a
 preserve shell pipelines), PHP (`php2shell` session fixation + raw filename + LFI chain, `phpfpm`),
 Node.js, Nginx, and **Log4Shell** (JNDI probe injection across User-Agent/X-Api-Version/Referer headers).
 
-### 4.2 Full CVE list (32 named, from direct source reading)
+### 4.2 Full CVE list (34 named)
 
 **Local privilege escalation (12):**
 
@@ -314,7 +315,7 @@ Node.js, Nginx, and **Log4Shell** (JNDI probe injection across User-Agent/X-Api-
 
 | CVE | In s1n as | Notes |
 |---|---|---|
-| **CVE-2026-98432** | `tcprace` | Linux kernel TCP use-after-free — race in inet_opt handling; kernel CNA CVSS 9.8 (Feedly 5.9), published 2026-10-15 |
+| **CVE-2026-98432** | `tcprace` | Linux kernel TCP use-after-free — race in inet_opt handling; kernel CNA CVSS 9.8, published 2026-10-15 |
 | CVE-2026-24061 | `check_telnetd` | telnetd |
 | CVE-2026-109618 | `check_php2shell` | PHP OOM (Oct 2026 emergency release) |
 | CVE-2026-109619 | `check_php2shell` | PHP UAF (Oct 2026 emergency release) |
@@ -322,10 +323,10 @@ Node.js, Nginx, and **Log4Shell** (JNDI probe injection across User-Agent/X-Api-
 | CVE-2026-42945 | `check_nginx2shell` | Nginx |
 | CVE-2026-42533 | `check_nginx42533` | Nginx (second CVE) |
 | CVE-2026-31431 | `check_copyfail` | Linux kernel algif_aead "Copy Fail" (LPE, CVSS 7.8) |
-| CVE-2026-46331 | `check_peditcow` | Linux kernel act_pedit "pedit COW" (LPE, RHSB-2026-008) |
+| CVE-2026-46331 | `check_peditcow` | Linux kernel act_pedit "pedit COW" (LPE) |
 | CVE-2026-64531 | `check_ovswrap` | Open vSwitch |
 
-> **Note:** The binary explicitly contains CVE identifier strings for all 32 entries above (e.g.
+> **Note:** The binary explicitly contains CVE identifier strings for all 34 CVEs above (e.g.
 > `CVE-2026-109618_php2shell_oom`, `CVE-2021-44228` referenced via the `log4shell` handler name).
 > These are embedded in the PyInstaller-compressed module bytecode, not the outer ELF.
 
@@ -373,7 +374,7 @@ Opera (`com.opera.browser`), Samsung Internet (`com.sec.android.app.sbrowser`),
 DuckDuckGo (`com.duckduckgo.mobile.android`). Notes "android-keystore (not extracted)" — password
 blobs are AES-GCM under an Android Keystore key; raw DBs are copied for later extraction.
 
-**Crypto wallet browser extensions** (10 extensions with Chrome IDs):
+**Crypto wallet browser extensions** (9 extensions with Chrome IDs):
 MetaMask (`nkbihfbeogaeaoehlefnkodbefgpgknn`), Phantom (`bfnaelmomeimhlpmgjnjophhpkkoljpa`),
 Rabby (`acmacodkjbdgmoleebolmdjonilkdbch`), Keplr (`dmkamcknogkgcdfhhbddcghachkejeap`),
 CoinbaseWallet (`hnagjhoofiejdgjieacgijcopecmanli`), MetaMask-alt (`ejbalbakoplchlghecdalmeeeajnimhm`),
@@ -437,7 +438,7 @@ changed between scan and lift.
 Validates BIP-39 mnemonics (wordlist + SHA-256 checksum for windows of 12/15/18/21/24 words —
 prose with common words like "word", "one" does not false-positive), classifies hits weak/interesting.
 
-**API-key regex patterns (20+, from direct source reading):**
+**API-key regex patterns (20+):**
 
 | Pattern name | Regex |
 |---|---|
@@ -546,7 +547,7 @@ so a cron keeper and a boot hook racing each other still leave exactly one proce
 - Deadly-sins module names (6 of 7; `ira` absent): `avaritia`, `luxuria`, `invidia`, `superbia`, `gula`, `acedia`
 - Config keys: `psk`, `pin`, `pin_web`, `ttl_days`, `orphan_days`, `endpoints`
 
-**CVEs (32 exploit handlers; 34 unique CVE identifiers — the overlay row covers 3):**
+**CVEs (34 unique identifiers — the overlay row and php2shell each cover multiple):**
 CVE-2026-98432, CVE-2026-24061, CVE-2026-109618, CVE-2026-109619,
 CVE-2026-111497, CVE-2026-42945, CVE-2026-42533, CVE-2026-31431, CVE-2026-46331, CVE-2026-64531,
 CVE-2021-4034, CVE-2022-0847, CVE-2021-3156, CVE-2021-3560, CVE-2016-5195, CVE-2019-14287,
@@ -554,8 +555,8 @@ CVE-2023-0386, CVE-2023-2640, CVE-2023-32629, CVE-2023-22809, CVE-2024-1086, CVE
 CVE-2021-44228, CVE-2022-22965, CVE-2017-5638, CVE-2019-11043, CVE-2023-46604, CVE-2023-22515,
 CVE-2024-27198, CVE-2022-0543, CVE-2011-2523, CVE-2014-3120.
 
-**C2 / delivery infrastructure:** `87.232.225.129` — loader host (`/agent.bin` x86-64, `/agent.bin.alpine`
-musl) and C2 (`:41443` observed; `:443` from code, not observed). Delivered via Docker-API exec on
+**C2 / delivery infrastructure:** `87.232.225.129` — loader :80 (observed; `/agent.bin` x86-64,
+`/agent.bin.alpine` musl) and C2 (`:41443` observed; `:443` from code, not observed). Delivered via Docker-API exec on
 2026-11-07 (the attack campaign used wallet/keystore/seed hunting across privileged container `/host` binds).
 
 **Sample:** SHA-256 `42a822dbb4559f954fb9627d64d8c955f50c63cf49423e1af18e4bd092d89e95`.
@@ -628,10 +629,9 @@ The agent install directory is `~/.s1n`.
 
 ## 11. Assessment
 
-s1n-1.5 is a **broad, modern, and operationally current** post-exploitation framework. Direct source
-reading (2026-12-05) revealed it is significantly more capable than the initial report conveyed:
+s1n-1.5 is a **broad, modern, and operationally current** post-exploitation framework:
 
-- **32 named CVEs** — 12 pre-2026 local privesc (5 with weaponized runners),
+- **34 named CVEs** — 14 pre-2026 local privesc (5 with weaponized runners),
   10 remote service exploits (+ 3 non-CVE), and 10 novel 2026 CVEs (including 2 kernel LPEs)
   demonstrating active development.
 - **Fileless execution primitives** (memexec, shinject, rop) that go well beyond the typical Python RAT —
@@ -639,7 +639,7 @@ reading (2026-12-05) revealed it is significantly more capable than the initial 
   commodity malware.
 - **Offline cryptocurrency derivation** with pure-stdlib secp256k1/keccak256/RIPEMD-160/BIP32 — an
   operationally sophisticated design that avoids leaving network traces on the victim.
-- **10 browser wallet extensions targeted by Chrome ID**, with MetaMask vault decryption built in.
+- **9 browser wallet extensions targeted by Chrome ID**, with MetaMask vault decryption built in.
 - **20+ API-key regex patterns** covering every major cloud/AI/payment/messaging service, plus generic
   secret patterns.
 - **Credential spray** capability (POP3/IMAP/SMTP/HTTP-POST) with built-in lockout detection.
