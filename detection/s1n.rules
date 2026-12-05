@@ -10,7 +10,8 @@
 # hostname, so its fingerprint differs in that case.
 #
 # The JA3 rules need ja3 fingerprinting enabled in suricata.yaml.
-# Validate and tune before production; sids are in a local range.
+# NOT TESTED: we have not run these rules through Suricata. Validate and tune before
+# production; sids are in a local range.
 #
 # WITHDRAWN in revision 2: sid 9100001 matched content "s1n-e2e" on the wire. That
 # string is only a key-derivation constant inside the implant and is never sent,

@@ -162,6 +162,7 @@ ul.legend .lv{display:inline-block;min-width:4.6rem;text-align:center;margin-rig
 td:last-child .ev{display:inline-block;margin:0 2px 2px 0}
 .lin td:last-child{white-space:nowrap}
 .lin td:nth-child(2){min-width:11rem}
+.tl td.m{color:var(--signal);font-weight:600}
 section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
 </style>
 </head>
@@ -181,20 +182,20 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
     <p class="eyebrow">Post-exploitation framework &middot; Malware analysis</p>
     <h1>s1n<span class="slash">-</span>1.5</h1>
     <p class="lede">A modular Python post-exploitation framework: a remote-access agent, an exploit toolkit and a broad secret stealer behind one operator-driven control channel.</p>
-    <p class="byline">Phoenix A honeypot project &middot; captured 2026-11-07 &middot; published 2026-12-05 &middot; revision 2 (2026-12-05)</p>
+    <p class="byline">Phoenix A honeypot project &middot; captured 2026-11-07 &middot; published 2026-12-05 &middot; revision 3 (2026-12-05)</p>
     <div class="abstract prose">
       <p>s1n-1.5 is a Linux implant shipped as a single 9.1&nbsp;MB PyInstaller ELF. Its code references
       <strong>34 CVEs</strong>, from a 2011 backdoor to three disclosed in October 2026, the newest fixed upstream
       17 days before we captured it. The handlers behind those CVEs range from version checks to working exploits.
       It also carries in-memory execution through ptrace and memfd, offline cryptocurrency address derivation in
       pure Python, and a certificate-pinned TLS control channel with HTTPS, DNS and DoH alternatives.</p>
-      <p>About 2 of 75 engines on VirusTotal detected it at capture, and we found no public reporting on it as of
-      2026-12-05. Seven of its 92 commands are named after the <strong>deadly sins</strong>: five are aliases for
+      <p>We found no public reporting on it as of 2026-12-05. VirusTotal first saw the file on the day we
+      captured it; three weeks later 24 of 74 engines detected it, under generic labels. Seven of its 92 commands are named after the <strong>deadly sins</strong>: five are aliases for
       ordinary handlers and two have no handler in this build.</p>
     </div>
     <div class="facts">
       <span class="fact"><b>34</b> CVEs referenced</span>
-      <span class="fact"><span class="s">~2/75</span> VT at capture</span>
+      <span class="fact"><span class="s">24/74</span> VT on 2026-11-29</span>
       <span class="fact"><b>6</b> modules &middot; <b>92</b> commands</span>
       <span class="fact">pinned TLS on :41443</span>
       <span class="fact">PyInstaller &middot; Python 3.11</span>
@@ -221,14 +222,36 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
     <span class="kick">00 &middot; Capture</span>
     <h2>What we saw</h2>
     <div class="prose">
-      <p>On 2026-11-07 an attacker reached the exposed Docker API decoy on our sensor and used a container exec
-      to fetch and start the implant. The loader at <code class="inl">87.232.225.129:80</code> offered two builds:
-      <code class="inl">/agent.bin</code> (glibc) and <code class="inl">/agent.bin.alpine</code> (musl). The binary
-      was started as <code class="inl">./z 87.232.225.129:41443</code>.</p>
-      <p>That launch argument is how we know the C2 address. The implant reads its endpoints, pre-shared key and
-      certificate pin from a config file we did not capture, but an endpoint given on the command line overrides
-      the file, and a bare <code class="inl">host:port</code> selects the pinned-TLS transport. We made no contact
-      with the C2, and it was unreachable by 2026-11-16.</p>
+      <p>On 2026-11-07 an operator at <code class="inl">87.232.225.129</code> worked on our Docker API decoy
+      for about seven hours. The same address served the implant and was named as its C2, so scanning, staging
+      and control all ran from one host. <span class="ev s">sensor</span></p>
+    </div>
+    <div class="tw">
+      <table class="tl">
+        <thead><tr><th>UTC</th><th>What happened</th></tr></thead>
+        <tbody>
+          <tr><td class="m">06:04</td><td>Docker API enumeration: version, container list, host info</td></tr>
+          <tr><td class="m">06:08</td><td>Exec in a container: search for wallet and keystore files</td></tr>
+          <tr><td class="m">06:08&ndash;06:09</td><td>Privileged containers created with the host filesystem mounted; the same search repeated against the host</td></tr>
+          <tr><td class="m">09:38&ndash;09:39</td><td>Short-lived containers that check the machine&rsquo;s public IP address</td></tr>
+          <tr><td class="m">11:17</td><td>System reconnaissance: user, hostname, OS release, mounts</td></tr>
+          <tr><td class="m">11:27</td><td>Implant downloaded from <code class="inl">http://87.232.225.129/agent.bin</code> and saved as <code class="inl">z</code></td></tr>
+          <tr><td class="m">11:53</td><td>A check-in request to the loader carrying the hostname (<code class="inl">/p?h=&lt;hostname&gt;</code>); the server answered 404</td></tr>
+          <tr><td class="m">12:24</td><td>Hardware inventory: CPU count, memory, GPU</td></tr>
+          <tr><td class="m">13:08</td><td>Config file written to <code class="inl">/tmp/.rr/agent.json</code> and the implant launched; repeated at 13:09</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="prose">
+      <p>Three things stand out, and they are our reading, not something the records state. The wallet search came
+      first, hours before any implant: the money was the point and the implant followed. The hardware inventory,
+      GPU included, came just before the decision to install. And the hours-long gaps between steps look like a
+      person or a slow work queue, not one script running end to end.</p>
+      <p>The config written at launch held the operator&rsquo;s pre-shared key, a certificate pin, a 10-second
+      sleep and an endpoint of <code class="inl">87.232.225.129:80</code>, the loader&rsquo;s port. Our earlier
+      notes record a launch argument naming port <code class="inl">41443</code>, the port the author&rsquo;s code
+      comments give for the pinned-TLS listener. We have not yet reconciled the two against the sensor records,
+      so we list both. We made no contact with the C2, and it was unreachable by 2026-11-16.</p>
     </div>
     <div class="call ok">
       <p class="h">How to read this report</p>
@@ -329,8 +352,8 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
           <tr><td>CVE-2022-0847</td><td>Linux kernel (DirtyPipe)</td><td><span class="lv x">Exploit</span></td></tr>
           <tr><td>CVE-2016-5195</td><td>Linux kernel (DirtyCow)</td><td><span class="lv x">Exploit</span></td></tr>
           <tr><td>CVE-2021-3156</td><td>sudo (Baron Samedit)</td><td><span class="lv c">Check</span> + exploit mode</td></tr>
-          <tr><td>CVE-2021-3560</td><td>polkit D-Bus race</td><td><span class="lv u">Unresolved</span></td></tr>
-          <tr><td>CVE-2023-4911</td><td>glibc ld.so (Looney Tunables)</td><td><span class="lv u">Unresolved</span></td></tr>
+          <tr><td>CVE-2021-3560</td><td>polkit D-Bus race</td><td><span class="lv x">Exploit</span></td></tr>
+          <tr><td>CVE-2023-4911</td><td>glibc ld.so (Looney Tunables)</td><td><span class="lv c">Check</span> + exploit mode</td></tr>
           <tr><td>CVE-2019-14287</td><td>sudo user-ID bypass</td><td><span class="lv p">Probe</span></td></tr>
           <tr><td>CVE-2023-0386<br>CVE-2023-2640<br>CVE-2023-32629</td><td>OverlayFS escapes (one handler)</td><td><span class="lv c">Check</span> + exploit mode</td></tr>
           <tr><td>CVE-2024-1086</td><td>nf_tables double-free</td><td><span class="lv c">Check</span> + exploit mode</td></tr>
@@ -340,8 +363,8 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
         </tbody>
       </table>
     </div>
-    <p class="note"><span class="lv u">Unresolved</span> marks two handlers where our analysis passes disagree on
-    whether the code goes beyond probing. We would rather say so than guess.</p>
+    <p class="note">Four handlers here report proof of root in the author&rsquo;s strings: PwnKit, DirtyPipe,
+    DirtyCow and the polkit race. The others check for the condition and leave exploitation to a separate mode.</p>
 
     <h3>Older remote services (10 CVEs)</h3>
     <div class="tw">
@@ -485,8 +508,8 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
     <h2>Five mechanisms and a deadman switch</h2>
     <div class="prose">
       <p><code class="inl">standup</code> tries every persistence mechanism that applies to the host. In the lab,
-      a user-level run installed three: the systemd user unit, the cron keeper and the XDG autostart entry.
-      <span class="ev l">lab</span></p>
+      a user-level run installed three: the systemd user unit, the cron keeper and the XDG autostart entry,
+      under the name our lab config set. <span class="ev l">lab</span></p>
     </div>
     <div class="tw">
       <table>
@@ -502,8 +525,9 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
     </div>
     <div class="prose">
       <p>Everything is named after one configurable value. When the config gives none, the built-in default is
-      <code class="inl">systemd-resolved-helper</code>, chosen to look like a system service.
-      <span class="ev c">code</span></p>
+      <code class="inl">systemd-resolved-helper</code>, chosen to look like a system service. The config the
+      operator wrote on our sensor set no name, so the default would have applied there.
+      <span class="ev s">sensor</span> <span class="ev c">code</span></p>
       <p><strong>Deadman switch.</strong> The agent removes itself when a time-to-live expires, when it has gone
       too long without a successful check-in, or at an explicit expiry time: it kills its processes, strips its
       persistence and deletes itself. The limits come from the config; nodes installed by
@@ -528,8 +552,9 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
       relays to the C2, so the new node needs no route to the internet.</p>
       <p>It copies the Python source for five of the six modules and starts it with the target&rsquo;s own
       <code class="inl">python3</code>. The <code class="inl">cryptokeys</code> module is not copied, so nodes
-      installed this way lack offline address derivation. We did not confirm that the captured binary carries
-      those source files, so we do not know whether this particular build can propagate itself.</p>
+      installed this way lack offline address derivation. The files we extracted from the captured binary are
+      compiled modules with no Python source among them, so this particular build may not be able to
+      propagate itself as shipped.</p>
     </div>
   </section>
 
@@ -548,10 +573,10 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
     </dl>
     <ul class="list">
       <li><strong>What is unusual.</strong> The ClientHello has no SNI, 31 cipher suites including RSA key exchange and CBC-SHA, and offers TLS 1.0 to 1.3. Stock CPython 3.11 restricts itself to TLS 1.2+ and a narrower list, and the code sets no override. That points to a Python built to use OpenSSL&rsquo;s defaults (<code class="inl">--with-ssl-default-suites=openssl</code>), which some distributions do, Fedora and RHEL among them. We did not examine the bundled libraries, so treat this as a lead, not a finding.</li>
-      <li><strong>Not unique.</strong> Any program on the same kind of Python build that keeps the defaults will match. Pair the fingerprint with port 41443, no SNI and a long-lived connection with periodic heartbeats. The heartbeat interval is set by the operator&rsquo;s config, so we give no fixed value.</li>
+      <li><strong>Not unique.</strong> Any program on the same kind of Python build that keeps the defaults will match. Pair the fingerprint with port 41443, no SNI and a long-lived connection with periodic heartbeats. The heartbeat interval follows the config&rsquo;s sleep value (10 seconds in the config we captured), so it is not a fixed indicator.</li>
       <li><strong>May vary.</strong> The musl build bundles a different OpenSSL, and OpenSSL configuration on the victim can change the offer. The HTTPS path will also differ whenever the endpoint is a hostname, because it then sends SNI.</li>
       <li><strong>Check it yourself.</strong> A sanitized ClientHello capture is at <a href="detection/s1n_clienthello.pcap">s1n_clienthello.pcap</a> (lab addresses only, MACs and timestamps zeroed).</li>
-      <li><strong>YARA.</strong> The rules target extracted modules or process memory. The PyInstaller archive is compressed, so none of the identifying strings appear in the packed file on disk; match that by hash.</li>
+      <li><strong>YARA.</strong> The rules target extracted modules or process memory. The PyInstaller archive is compressed, so none of the identifying strings appear in the packed file on disk; match that by hash. The current rule compiles cleanly and matches the extracted <code class="inl">agent</code> and <code class="inl">steal</code> modules. The Suricata rules below have not been run through Suricata by us.</li>
     </ul>
     <div class="code">
       <div class="cap"><span class="tag">suricata</span> <a href="detection/s1n.rules">s1n.rules</a> &middot; abridged, the file adds thresholds <span class="sp"></span><button class="cp" data-copy="sura">copy</button></div>
@@ -591,7 +616,9 @@ alert tcp any any -&gt; any <span class="nm">41443</span> (msg:<span class="st">
     <h2>Indicators of compromise</h2>
     <dl class="ioc">
       <dt>C2 / delivery</dt>
-      <dd>87.232.225.129 &mdash; loader :80 (observed; <code class="inl">/agent.bin</code>, <code class="inl">/agent.bin.alpine</code>), C2 :41443 (from the observed launch command; we made no live contact with it)</dd>
+      <dd>87.232.225.129 &mdash; loader :80 (observed; <code class="inl">/agent.bin</code>, <code class="inl">/agent.bin.alpine</code>), and a check-in path <code class="inl">/p?h=&lt;hostname&gt;</code>. Also the source of the intrusion. C2 endpoint: <code class="inl">:80</code> in the captured config, <code class="inl">:41443</code> in our launch-command notes (not yet reconciled; we made no live contact)</dd>
+      <dt>Staging on the victim</dt>
+      <dd><code class="inl">/tmp/.rr/</code> &middot; <code class="inl">/tmp/.rr/agent.json</code> &middot; binary saved as <code class="inl">z</code></dd>
       <dt>Protocol markers</dt>
       <dd>cert-pinned TLS to :41443, no SNI &middot; <code class="inl">/api/&lt;type&gt;</code> HTTPS POST (from code; host is set by config and was not observed) &middot; DNS TXT/base32 tunneling (from code)</dd>
       <dt>Host artifacts</dt>
@@ -626,13 +653,18 @@ alert tcp any any -&gt; any <span class="nm">41443</span> (msg:<span class="st">
     <span class="kick">10 &middot; Limits</span>
     <h2>What we do not know</h2>
     <ul class="list">
-      <li>The operator&rsquo;s config file was not captured, so we have neither the pre-shared key nor the certificate pin, and we cannot say which optional features were switched on.</li>
+      <li>Which port the implant actually used for C2. The captured config says 80 and our launch-command notes say 41443.</li>
+      <li>Detection on the day of capture. The only VirusTotal reading we recorded is 24 of 74 on 2026-11-29; an earlier figure of &ldquo;about 2 of 75&rdquo; had no recorded source and is withdrawn.</li>
       <li>We never contacted the live C2. Everything about the protocol comes from running the sample against our own listener.</li>
-      <li>Exploit levels come from the author&rsquo;s strings. No exploit handler was run, and two are marked unresolved.</li>
+      <li>Exploit levels come from the author&rsquo;s strings. No exploit handler was run.</li>
       <li>Several commands have a handler but no recovered description, and three have no handler at all.</li>
       <li>The musl build was offered by the loader but not saved.</li>
-      <li>The build-environment lead from the TLS fingerprint is unconfirmed.</li>
+      <li>The build-environment lead from the TLS fingerprint is unconfirmed, and the Suricata rules are untested.</li>
     </ul>
+    <p class="note"><strong>Revision 3 (2026-12-05).</strong> Added the intrusion timeline from the sensor
+    records. Corrected two statements: the operator&rsquo;s config file was captured, and the &ldquo;about 2 of
+    75&rdquo; detection figure had no recorded source. Resolved the two open exploit levels. Recorded YARA
+    validation.</p>
     <p class="note"><strong>Revision 2 (2026-12-05).</strong> Corrected the beacon layout, the status of the
     <code class="inl">s1n-e2e</code> string (not a network marker; the matching Suricata rule is withdrawn), the
     C2 transport roles and the per-CVE handler levels; added the sin-to-handler mapping; removed the claim that

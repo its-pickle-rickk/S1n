@@ -21,9 +21,9 @@
         2025 supply-chain incident and matched artifacts from it.
       - "s1n-e2e" is a key-derivation constant, not a network marker. It is still a good
         string for memory and extracted modules.
-      The ($ver and $kdf) and ($kdf and E2E_*) branches are unchanged from the version
-      validated against the extracted sample. The new combinations have not been re-run
-      against it.
+      Validated 2026-12-05 with YARA 4.5.0: compiles without warnings and matches the
+      extracted agent and steal modules. The exploits, cryptokeys, bip39 and dnsframe
+      modules carry no identity strings and do not match.
 
     These rules will also match this repository's own report text and rule files.
 */
