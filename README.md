@@ -569,10 +569,14 @@ CVE-2024-27198, CVE-2022-0543, CVE-2011-2523, CVE-2014-3120.
   on :443), so the payload is TLS-encrypted — hunt the **TLS behaviour**, not plaintext: a client doing
   TLS1.3 to **:41443** that **pins a self-signed cert**, no SNI, periodic fixed-interval reconnects (the
   beacon loop). The `s1n-e2e` magic is on the wire **only** when the optional E2E layer is enabled. Also:
-  sustained **base32 TXT** volume to one resolver (the `dns://`/`doh://` fallback). **Gap:** no JA3/JA4
-  fingerprint was captured (lab detonation used a TLS sink, not a packet capture; the server cert was
-  not preserved). A JA3/JA4 of the bot's ClientHello would be the best passive network indicator for
-  this pinned-TLS channel.
+  sustained **base32 TXT** volume to one resolver (the `dns://`/`doh://` fallback).
+  **TLS fingerprints** (lab-detonated, Python 3.11 ssl / OpenSSL — the bundled PyInstaller runtime):
+  - **JA3:** `c12b4ccd5320bbb380ca1a9df90f771d`
+  - **JA4:** `t13i311000_e8f1e7e78f70_d41ae481755e`
+  - Notable: **no SNI** (`server_hostname=None`), 31 cipher suites (TLS 1.3 + 1.2), 10 extensions.
+    This is the default Python `ssl.create_default_context()` fingerprint with `check_hostname`
+    disabled and `verify_mode=CERT_NONE` (cert-pinning is done in application code, not by OpenSSL).
+    The JA3/JA4 pair is the best passive network indicator for this channel.
 - **Host/EDR:** the `systemd-resolved-helper.desktop` autostart + a `c2-un-*` transient systemd unit;
   reads of browser "Safe Storage" + `~/.config/{openai,anthropic}` + `~/.aws/credentials` in one
   process; `knowledge.enc` / `ghost_dir` on disk.

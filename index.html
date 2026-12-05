@@ -413,9 +413,14 @@ a:hover{border-bottom-color:var(--accent)}
     <span class="kick">08 &middot; Detection</span>
     <h2>Signatures</h2>
     <div class="prose">
-      <p>The primary C2 is pinned TLS, so the payload is usually encrypted. Network rules target the
-      <code class="inl">s1n-e2e</code> magic (when the optional E2E layer is enabled), the non-standard
-      <code class="inl">:41443</code> fallback port, and the <code class="inl">/api/</code> path.
+      <p>The primary C2 is pinned TLS, so the payload is usually encrypted. The best passive network
+      indicator is the bot&rsquo;s <strong>JA3/JA4 TLS fingerprint</strong> (lab-captured):
+      JA3&nbsp;<code class="inl">c12b4ccd5320bbb380ca1a9df90f771d</code>,
+      JA4&nbsp;<code class="inl">t13i311000_e8f1e7e78f70_d41ae481755e</code> &mdash;
+      Python&nbsp;3.11 ssl&thinsp;/&thinsp;OpenSSL defaults with no SNI and cert-pinning in application code.
+      Network rules also target the <code class="inl">s1n-e2e</code> magic (when the optional E2E layer
+      is enabled), the non-standard <code class="inl">:41443</code> fallback port, and the
+      <code class="inl">/api/</code> path.
       YARA rules target PyInstaller-extracted modules or process memory &mdash; the outer ELF is
       zlib-compressed and matches no identity strings on disk.</p>
     </div>
@@ -424,6 +429,10 @@ a:hover{border-bottom-color:var(--accent)}
 <pre><code id="sura">alert tcp any any -&gt; any any (msg:<span class="st">"s1n-1.5 E2E record magic (s1n-e2e)"</span>;
     flow:established; content:<span class="st">"s1n-e2e"</span>; fast_pattern;
     classtype:trojan-activity; sid:<span class="nm">9100001</span>; rev:1;)
+
+alert tls any any -&gt; any any (msg:<span class="st">"s1n-1.5 TLS ClientHello (JA3 match)"</span>;
+    ja3.hash; content:<span class="st">"c12b4ccd5320bbb380ca1a9df90f771d"</span>;
+    classtype:trojan-activity; sid:<span class="nm">9100003</span>; rev:1;)
 
 alert tcp any any -&gt; any <span class="nm">41443</span> (msg:<span class="st">"s1n-1.5 possible cert-pinned fallback C2 (:41443)"</span>;
     flow:to_server,established; content:<span class="st">"|16 03|"</span>; depth:<span class="nm">2</span>;
