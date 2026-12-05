@@ -8,6 +8,9 @@
 <meta property="og:title" content="s1n-1.5 — modular Python post-exploitation framework">
 <meta property="og:description" content="34 CVEs referenced, in-memory execution, cert-pinned TLS C2, offline wallet address derivation, and commands named after the deadly sins. Captured on a honeypot and analysed from extracted bytecode and lab runs.">
 <meta property="og:url" content="https://its-pickle-rickk.github.io/S1n/">
+<meta name="author" content="its_pickle_rickk">
+<meta name="fediverse:creator" content="@its_pickle_rickk@infosec.exchange">
+<link rel="me" href="https://infosec.exchange/@its_pickle_rickk">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="s1n-1.5 — modular Python post-exploitation framework">
 <meta name="twitter:description" content="34 CVEs referenced, in-memory execution, cert-pinned TLS C2, offline wallet address derivation. Captured on a honeypot.">
@@ -182,14 +185,14 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
     <p class="eyebrow">Post-exploitation framework &middot; Malware analysis</p>
     <h1>s1n<span class="slash">-</span>1.5</h1>
     <p class="lede">A modular Python post-exploitation framework: a remote-access agent, an exploit toolkit and a broad secret stealer behind one operator-driven control channel.</p>
-    <p class="byline">Phoenix A honeypot project &middot; captured 2026-11-07 &middot; published 2026-12-05 &middot; revision 4 (2026-12-05)</p>
+    <p class="byline"><a rel="me" href="https://infosec.exchange/@its_pickle_rickk">@its_pickle_rickk</a> &middot; Phoenix A honeypot project &middot; captured 2026-11-07 &middot; published 2026-12-05 &middot; revision 4 (2026-12-05)</p>
     <div class="abstract prose">
       <p>s1n-1.5 is a Linux implant shipped as a single 9.1&nbsp;MB PyInstaller ELF. Its code references
       <strong>34 CVEs</strong>, from a 2011 backdoor to three disclosed in October 2026, the newest fixed upstream
-      17 days before we captured it. The handlers behind those CVEs range from version checks to working exploits.
+      17 days before I captured it. The handlers behind those CVEs range from version checks to working exploits.
       It also carries in-memory execution through ptrace and memfd, offline cryptocurrency address derivation in
       pure Python, and a certificate-pinned TLS control channel with HTTPS, DNS and DoH alternatives.</p>
-      <p>We found no public reporting on it as of 2026-12-05. Our pipeline shared the sample with MalwareBazaar 14 minutes after capture; three weeks later 24 of 74
+      <p>I found no public reporting on it as of 2026-12-05. My pipeline shared the sample with MalwareBazaar 14 minutes after capture; three weeks later 24 of 74
       VirusTotal engines detected it, under generic labels. Seven of its 92 commands are named after the <strong>deadly sins</strong>: five are aliases for
       ordinary handlers and two have no handler in this build.</p>
     </div>
@@ -220,9 +223,9 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
   <!-- CAPTURE -->
   <section>
     <span class="kick">00 &middot; Capture</span>
-    <h2>What we saw</h2>
+    <h2>What I saw</h2>
     <div class="prose">
-      <p>On 2026-11-07 an operator at <code class="inl">87.232.225.129</code> worked on our Docker API decoy
+      <p>On 2026-11-07 an operator at <code class="inl">87.232.225.129</code> worked on my Docker API decoy
       for about seven hours. The same address served the implant and was named as its C2, so scanning, staging
       and control all ran from one host. The entries below describe the commands the operator sent.
       <span class="ev s">sensor</span></p>
@@ -244,26 +247,26 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
       </table>
     </div>
     <div class="prose">
-      <p>Three things stand out, and they are our reading, not something the records state. The wallet search came
+      <p>Three things stand out, and they are my reading, not something the records state. The wallet search came
       first, hours before any implant: the money was the point and the implant followed. The hardware inventory,
       GPU included, came just before the second, more careful deployment. And the hours-long gaps between steps
       look like a person or a slow work queue, not one script running end to end.</p>
       <p><strong>Two deployments, two ports.</strong> The first start gave the binary nothing but an endpoint,
-      <code class="inl">87.232.225.129:41443</code>. In our lab the same binary exits at once when it has no
+      <code class="inl">87.232.225.129:41443</code>. In my lab the same binary exits at once when it has no
       config file, even with an endpoint argument, which may be why the operator came back. The second start
       supplied a config holding a pre-shared key, a certificate pin, a 10-second sleep and an endpoint of
       <code class="inl">87.232.225.129:80</code>, the loader&rsquo;s own port. The code treats a bare
       <code class="inl">host:port</code> as pinned TLS, so that listener would have to answer both plain HTTP
-      and TLS on port 80. We did not test that: we made no contact with the C2, and it was unreachable by
+      and TLS on port 80. I did not test that: I made no contact with the C2, and it was unreachable by
       2026-11-16.</p>
     </div>
     <div class="call ok">
       <p class="h">How to read this report</p>
-      <p>Each claim rests on one of three kinds of evidence, and we say which.
+      <p>Each claim rests on one of three kinds of evidence, and I say which.
       <span class="ev s">sensor</span> means seen on the honeypot.
-      <span class="ev l">lab</span> means confirmed by running the sample in an isolated VM against our own
+      <span class="ev l">lab</span> means confirmed by running the sample in an isolated VM against my own
       listener. <span class="ev c">code</span> means read from the extracted bytecode and its strings, including
-      the author&rsquo;s own comments, and not exercised by us.</p>
+      the author&rsquo;s own comments, and not exercised by me.</p>
     </div>
   </section>
 
@@ -291,11 +294,11 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
     </div>
     <div class="prose">
       <p>Not every advertised command is real. Three names (<code class="inl">acedia</code>,
-      <code class="inl">ira</code>, <code class="inl">plague</code>) have no handler in the dispatch table we
+      <code class="inl">ira</code>, <code class="inl">plague</code>) have no handler in the dispatch table I
       recovered, and several others are aliases. For a number of commands, including
       <code class="inl">clipper</code>, <code class="inl">memscrape</code>, <code class="inl">ocr</code>,
-      <code class="inl">shadow</code>, <code class="inl">watch</code> and <code class="inl">hijack</code>, we
-      recovered a handler but no description, so we do not characterise them here. <span class="ev c">code</span></p>
+      <code class="inl">shadow</code>, <code class="inl">watch</code> and <code class="inl">hijack</code>, I
+      recovered a handler but no description, so I do not characterise them here. <span class="ev c">code</span></p>
     </div>
   </section>
 
@@ -313,8 +316,8 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
       <li><span class="lv c">Check</span> a version or state check, sometimes with a separate exploit mode</li>
     </ul>
     <div class="prose">
-      <p>Levels are read from handler names and the author&rsquo;s own status strings. We did not run any exploit
-      handler, so they describe what the code claims, not what we saw work. <span class="ev c">code</span></p>
+      <p>Levels are read from handler names and the author&rsquo;s own status strings. I did not run any exploit
+      handler, so they describe what the code claims, not what I saw work. <span class="ev c">code</span></p>
     </div>
 
     <h3>2026 CVEs (10)</h3>
@@ -392,7 +395,7 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
       <p>The module also has handlers that carry no CVE string: an unauthenticated Docker API handler (the same
       kind of exposure this sample arrived through), a Bluetooth proximity probe, a neighbour-table lookup,
       a lighttpd banner check, a probe of Apple&rsquo;s lockdownd port (62078), and one named
-      <code class="inl">silenttcp</code> whose purpose we could not determine.</p>
+      <code class="inl">silenttcp</code> whose purpose I could not determine.</p>
     </div>
   </section>
 
@@ -457,13 +460,13 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
     <span class="kick">05 &middot; Command &amp; control</span>
     <h2>Pinned TLS, with HTTPS, DNS and relay alternatives</h2>
     <div class="prose">
-      <p>The channel the operator configured, and the one we tested, is <strong>JSON lines over
+      <p>The channel the operator configured, and the one I tested, is <strong>JSON lines over
       certificate-pinned TLS</strong>. The port is the operator&rsquo;s choice: 41443 in the first deployment and
       in the author&rsquo;s comments, 80 in the second. The bot compares the SHA-256 of the server&rsquo;s certificate with a pin from its config and refuses
       to send anything on a mismatch, then presents a pre-shared key in its first message.
       <span class="ev s">sensor</span> <span class="ev l">lab</span></p>
       <p>The code supports four other transports, chosen by URI scheme. The author&rsquo;s comments describe the
-      HTTPS path as the intended primary and pinned TLS as its fallback, but pinned TLS is the only one we saw
+      HTTPS path as the intended primary and pinned TLS as its fallback, but pinned TLS is the only one I saw
       in use. <span class="ev c">code</span></p>
     </div>
     <div class="tw">
@@ -489,14 +492,14 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
     <div class="prose">
       <p>The code can wrap messages in a second layer inside TLS: ephemeral <strong>X25519</strong>, then
       <strong>HKDF-SHA256</strong>, then <strong>AES-256-GCM</strong> with random 12-byte nonces. It was
-      <em>off</em> in our lab run (<code class="inl">"e2e":null</code> in the beacon), and we do not know whether
+      <em>off</em> in my lab run (<code class="inl">"e2e":null</code> in the beacon), and I do not know whether
       the operator enables it. The <code class="inl">s1n-e2e</code> string is used only for key derivation; it is
       not sent on the wire. <span class="ev c">code</span></p>
     </div>
 
     <h3>Lab-captured beacon</h3>
     <div class="code">
-      <div class="cap"><span class="tag">json</span> hello &middot; lab run against our own listener &middot; abridged</div>
+      <div class="cap"><span class="tag">json</span> hello &middot; lab run against my own listener &middot; abridged</div>
 <pre><code>{<span class="st">"t"</span>:<span class="st">"hello"</span>, <span class="st">"agent"</span>:<span class="st">"&lt;bot-id&gt;"</span>, <span class="st">"token"</span>:<span class="st">"&lt;PSK&gt;"</span>,
  <span class="st">"ts"</span>:<span class="cm">&lt;unix&gt;</span>, <span class="st">"ver"</span>:<span class="st">"s1n-1.5"</span>,
  <span class="st">"meta"</span>:{<span class="st">"host"</span>:<span class="st">"..."</span>, <span class="st">"os"</span>:<span class="st">"Linux"</span>, <span class="st">"arch"</span>:<span class="st">"x86_64"</span>,
@@ -514,7 +517,7 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
     <div class="prose">
       <p><code class="inl">standup</code> tries every persistence mechanism that applies to the host. In the lab,
       a user-level run installed three: the systemd user unit, the cron keeper and the XDG autostart entry,
-      under the name our lab config set. <span class="ev l">lab</span></p>
+      under the name my lab config set. <span class="ev l">lab</span></p>
     </div>
     <div class="tw">
       <table>
@@ -531,7 +534,7 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
     <div class="prose">
       <p>Everything is named after one configurable value. When the config gives none, the built-in default is
       <code class="inl">systemd-resolved-helper</code>, chosen to look like a system service. The config the
-      operator wrote on our sensor set no name, so the default would have applied there.
+      operator wrote on my sensor set no name, so the default would have applied there.
       <span class="ev s">sensor</span> <span class="ev c">code</span></p>
       <p><strong>Deadman switch.</strong> The agent removes itself when a time-to-live expires, when it has gone
       too long without a successful check-in, or at an explicit expiry time: it kills its processes, strips its
@@ -539,7 +542,7 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
       <code class="inl">propagate</code> default to 90 and 30 days. <span class="ev c">code</span></p>
       <p><strong>Dormancy.</strong> A set of <code class="inl">ghost</code> commands lets the operator park an
       implant and wake it later. They store <code class="inl">knowledge.enc</code> and
-      <code class="inl">manifest.json</code> under <code class="inl">~/.s1n/</code>; we did not determine what
+      <code class="inl">manifest.json</code> under <code class="inl">~/.s1n/</code>; I did not determine what
       the encrypted pack contains. <span class="ev c">code</span></p>
     </div>
   </section>
@@ -549,7 +552,7 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
     <span class="kick">07 &middot; Lateral movement</span>
     <h2>Operator-driven SSH spread, with relay</h2>
     <div class="prose">
-      <p>Nothing in the code we reviewed spreads on its own. Exploit handlers stop once they have shown code
+      <p>Nothing in the code I reviewed spreads on its own. Exploit handlers stop once they have shown code
       execution, and installing on a new host is a separate <code class="inl">propagate</code> task the operator
       must issue. This is a hands-on toolkit, not a worm. <span class="ev c">code</span></p>
       <p><code class="inl">propagate</code> works over SSH in two modes. <strong>Direct:</strong> the new node
@@ -557,7 +560,7 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
       relays to the C2, so the new node needs no route to the internet.</p>
       <p>It copies the Python source for five of the six modules and starts it with the target&rsquo;s own
       <code class="inl">python3</code>. The <code class="inl">cryptokeys</code> module is not copied, so nodes
-      installed this way lack offline address derivation. The files we extracted from the captured binary are
+      installed this way lack offline address derivation. The files I extracted from the captured binary are
       compiled modules with no Python source among them, so this particular build may not be able to
       propagate itself as shipped.</p>
     </div>
@@ -577,12 +580,12 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
       <dt>JA4</dt><dd>t13i311000_e8f1e7e78f70_d41ae481755e</dd>
     </dl>
     <ul class="list">
-      <li><strong>What is unusual.</strong> The ClientHello has no SNI, 31 cipher suites including RSA key exchange and CBC-SHA, and offers TLS 1.0 to 1.3. Stock CPython 3.11 restricts itself to TLS 1.2+ and a narrower list, and the code sets no override. That points to a Python built to use OpenSSL&rsquo;s defaults (<code class="inl">--with-ssl-default-suites=openssl</code>), which some distributions do, Fedora and RHEL among them. We did not examine the bundled libraries, so treat this as a lead, not a finding.</li>
-      <li><strong>Not unique.</strong> Any program on the same kind of Python build that keeps the defaults will match. Pair the fingerprint with the port (41443, or TLS on 80), no SNI and a long-lived connection with periodic heartbeats. The heartbeat interval follows the config&rsquo;s sleep value (10 seconds in the config we captured), so it is not a fixed indicator.</li>
+      <li><strong>What is unusual.</strong> The ClientHello has no SNI, 31 cipher suites including RSA key exchange and CBC-SHA, and offers TLS 1.0 to 1.3. Stock CPython 3.11 restricts itself to TLS 1.2+ and a narrower list, and the code sets no override. That points to a Python built to use OpenSSL&rsquo;s defaults (<code class="inl">--with-ssl-default-suites=openssl</code>), which some distributions do, Fedora and RHEL among them. I did not examine the bundled libraries, so treat this as a lead, not a finding.</li>
+      <li><strong>Not unique.</strong> Any program on the same kind of Python build that keeps the defaults will match. Pair the fingerprint with the port (41443, or TLS on 80), no SNI and a long-lived connection with periodic heartbeats. The heartbeat interval follows the config&rsquo;s sleep value (10 seconds in the config I captured), so it is not a fixed indicator.</li>
       <li><strong>The port is not fixed.</strong> The operator pointed the same transport at port 80 in the second deployment. A TLS handshake on port 80 is unusual in itself, and the any-port fingerprint rule covers it.</li>
       <li><strong>May vary.</strong> The musl build bundles a different OpenSSL, and OpenSSL configuration on the victim can change the offer. The HTTPS path will also differ whenever the endpoint is a hostname, because it then sends SNI.</li>
       <li><strong>Check it yourself.</strong> A sanitized ClientHello capture is at <a href="detection/s1n_clienthello.pcap">s1n_clienthello.pcap</a> (lab addresses only, MACs and timestamps zeroed).</li>
-      <li><strong>YARA.</strong> The rules target extracted modules or process memory. The PyInstaller archive is compressed, so none of the identifying strings appear in the packed file on disk; match that by hash. The current rule compiles cleanly and matches the extracted <code class="inl">agent</code> and <code class="inl">steal</code> modules. The Suricata rules load cleanly in Suricata 7.0.3, and replaying the capture fires the three rules that apply to port 41443; the port-80 rule loads but we have no capture to exercise it.</li>
+      <li><strong>YARA.</strong> The rules target extracted modules or process memory. The PyInstaller archive is compressed, so none of the identifying strings appear in the packed file on disk; match that by hash. The current rule compiles cleanly and matches the extracted <code class="inl">agent</code> and <code class="inl">steal</code> modules. The Suricata rules load cleanly in Suricata 7.0.3, and replaying the capture fires the three rules that apply to port 41443; the port-80 rule loads but I have no capture to exercise it.</li>
     </ul>
     <div class="code">
       <div class="cap"><span class="tag">suricata</span> <a href="detection/s1n.rules">s1n.rules</a> &middot; abridged, the file adds thresholds <span class="sp"></span><button class="cp" data-copy="sura">copy</button></div>
@@ -628,10 +631,10 @@ alert tcp any any -&gt; any <span class="nm">41443</span> (msg:<span class="st">
       <dt>C2 / delivery</dt>
       <dd>87.232.225.129 &mdash; source of the intrusion, loader and C2</dd>
       <dd class="sub">Loader on :80: <code class="inl">/agent.bin</code> (fetched), <code class="inl">/agent.bin.alpine</code> (offered), <code class="inl">/agent.bin.arm64</code> and <code class="inl">/agent.bin.armv7</code> (named in the deployment script), check-in path <code class="inl">/p?h=&lt;hostname&gt;</code></dd>
-      <dd class="sub">C2 endpoints given to the implant: <code class="inl">:41443</code> (first deployment) and <code class="inl">:80</code> (second). We made no live contact with either.</dd>
+      <dd class="sub">C2 endpoints given to the implant: <code class="inl">:41443</code> (first deployment) and <code class="inl">:80</code> (second). I made no live contact with either.</dd>
       <dt>C2 certificate pin (SHA-256 of the certificate)</dt>
       <dd><span class="hash">59a7c319eab6de76bbf1607f5fa0109173b7eeff780ef7337cec74cdaf3e4d31 <button class="cp" data-copy="pin">copy</button></span></dd>
-      <dd class="sub">From the operator&rsquo;s config. We never saw the certificate itself.</dd>
+      <dd class="sub">From the operator&rsquo;s config. I never saw the certificate itself.</dd>
       <dt>Staging on the victim</dt>
       <dd><code class="inl">/tmp/z</code> &middot; <code class="inl">/tmp/.rr/</code> with <code class="inl">agent.json</code>, <code class="inl">z1</code> and <code class="inl">log</code> &middot; process started with <code class="inl">AGENT_CONF=/tmp/.rr/agent.json</code></dd>
       <dt>Protocol markers</dt>
@@ -658,8 +661,8 @@ alert tcp any any -&gt; any <span class="nm">41443</span> (msg:<span class="st">
     <div class="call" style="margin-top:20px">
       <p class="h">Naming note</p>
       <p>The <code class="inl">s1ngularity</code> string is also the name used in a 2025 supply-chain
-      incident affecting Nx packages. We found <strong>no evidence of a link</strong> and make no attribution:
-      the code and infrastructure we examined share nothing with that incident beyond the name, and we
+      incident affecting Nx packages. I found <strong>no evidence of a link</strong> and make no attribution:
+      the code and infrastructure I examined share nothing with that incident beyond the name, and I
       cannot say whether the name is a coincidence or a borrowing.</p>
     </div>
   </section>
@@ -667,11 +670,11 @@ alert tcp any any -&gt; any <span class="nm">41443</span> (msg:<span class="st">
   <!-- LIMITS -->
   <section>
     <span class="kick">10 &middot; Limits</span>
-    <h2>What we do not know</h2>
+    <h2>What I do not know</h2>
     <ul class="list">
-      <li>Whether either deployment would have worked, and whether port 80 really serves both the loader and the C2. We tested the protocol only against our own listener.</li>
-      <li>Detection on the day of capture. The only VirusTotal reading we recorded is 24 of 74 on 2026-11-29; an earlier figure of &ldquo;about 2 of 75&rdquo; had no recorded source and is withdrawn.</li>
-      <li>We never contacted the live C2. Everything about the protocol comes from running the sample against our own listener.</li>
+      <li>Whether either deployment would have worked, and whether port 80 really serves both the loader and the C2. I tested the protocol only against my own listener.</li>
+      <li>Detection on the day of capture. The only VirusTotal reading I recorded is 24 of 74 on 2026-11-29; an earlier figure of &ldquo;about 2 of 75&rdquo; had no recorded source and is withdrawn.</li>
+      <li>I never contacted the live C2. Everything about the protocol comes from running the sample against my own listener.</li>
       <li>Exploit levels come from the author&rsquo;s strings. No exploit handler was run.</li>
       <li>Several commands have a handler but no recovered description, and three have no handler at all.</li>
       <li>The musl build was offered by the loader but not saved.</li>
@@ -692,12 +695,13 @@ alert tcp any any -&gt; any <span class="nm">41443</span> (msg:<span class="st">
 
   <footer>
     <p class="mono">s1n-1.5 &middot; modular Python post-exploitation framework &middot; TLP:CLEAR</p>
-    <p>Captured on our own sensor. Analysis combines static extraction (PyInstaller-extracted bytecode,
+    <p>Captured on my own sensor. Analysis combines static extraction (PyInstaller-extracted bytecode,
     disassembly, strings) and controlled lab runs (isolated VM, no uplink). No malware binaries are
     distributed in this repository. Full writeup in
     <a href="https://github.com/its-pickle-rickk/S1n">README.md</a>.</p>
     <p><a href="https://github.com/its-pickle-rickk/S1n">GitHub</a> &middot;
     <a href="https://github.com/its-pickle-rickk/Heyiwei">Heyiwei / LTM2</a> &middot;
+    <a rel="me" href="https://infosec.exchange/@its_pickle_rickk">Mastodon</a> &middot;
     MIT License</p>
   </footer>
 

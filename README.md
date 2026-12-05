@@ -1,7 +1,7 @@
 # s1n-1.5 — a modular Python post-exploitation framework
 
 *Phoenix A honeypot project — technical malware analysis*
-*Captured on our own sensor 2026-11-07. Published 2026-12-05. Revision 4 (2026-12-05); see [Revision history](#revision-history).*
+*Captured on my own sensor 2026-11-07. Published 2026-12-05. Revision 4 (2026-12-05); see [Revision history](#revision-history).*
 
 ---
 
@@ -10,8 +10,8 @@
 **s1n-1.5** is a modular Linux post-exploitation framework written in Python and shipped as a
 single 9.1 MB PyInstaller ELF. Unlike the C/Go commodity (Mirai/Gafgyt) that dominates honeypot
 captures, s1n combines a **remote-access agent, an exploit toolkit and a broad credential/crypto
-stealer** behind one operator-driven control channel. We found no public reporting on it as of
-2026-12-05. Our pipeline shared the sample with MalwareBazaar 14 minutes after capture; three weeks
+stealer** behind one operator-driven control channel. I found no public reporting on it as of
+2026-12-05. My pipeline shared the sample with MalwareBazaar 14 minutes after capture; three weeks
 later 24 of 74 VirusTotal engines detected it, under generic labels.
 
 It is **kept current**. Its code references 34 CVEs, from the 2011 vsftpd 2.3.4 backdoor to three
@@ -24,22 +24,22 @@ Seven of its 92 commands are named after the **deadly sins**. Five are aliases f
 handlers (`avaritia` → wallets, `luxuria` → sessions, `invidia` → sprawl, `superbia` → privesc,
 `gula` → collect) and two (`acedia`, `ira`) have no handler in this build.
 
-The channel the operator configured, and the one we tested, is **JSON over certificate-pinned
+The channel the operator configured, and the one I tested, is **JSON over certificate-pinned
 TLS**, on port 41443 in the first deployment and port 80 in the second (TLS 1.3
 negotiated in lab; the client offers 1.0–1.3). The code also supports HTTPS, DNS, DoH and
 peer-relay transports, and an **optional** end-to-end layer (X25519 + HKDF-SHA256 + AES-GCM) that
-was *off* in our lab run. The bot authenticates with a **PSK** (sent as the `token` in its beacon),
+was *off* in my lab run. The bot authenticates with a **PSK** (sent as the `token` in its beacon),
 **pins the C2 certificate**, and has a **deadman self-uninstall**.
 
-**Evidence labels.** Claims in this report rest on one of three kinds of evidence, and we try to
+**Evidence labels.** Claims in this report rest on one of three kinds of evidence, and I try to
 say which: **sensor** (seen on the honeypot), **lab** (confirmed by running the sample in an
-isolated VM against our own listener), and **code** (read from the extracted bytecode and its
-strings, including the author's own comments, and not exercised by us).
+isolated VM against my own listener), and **code** (read from the extracted bytecode and its
+strings, including the author's own comments, and not exercised by me).
 
 > **Scope / confidence note.** This analysis combines **static** evidence (PyInstaller-extracted
 > bytecode, disassembly and strings) and a **controlled lab detonation** (isolated VM, no uplink)
 > that confirmed the C2 protocol, TLS pinning, and beacon format. The C2 address (`87.232.225.129`)
-> comes from the sensor records (see *What we saw*) and was unreachable by 2026-11-16. CVE
+> comes from the sensor records (see *What I saw*) and was unreachable by 2026-11-16. CVE
 > attributions are verified against the literal identifier strings in the binary. See *Methodology &
 > limitations*.
 
@@ -53,7 +53,7 @@ strings, including the author's own comments, and not exercised by us).
 - **34 CVEs referenced, 2011–2026.** 14 older local privilege-escalation CVEs (12 handlers),
   10 older remote-service CVEs, and 10 from 2026. All 34 identifiers are literal strings in the
   sample. Handlers range from version checks to exploits that report proof of execution; §4 gives
-  a level for each. We ran none of them. *(code)*
+  a level for each. I ran none of them. *(code)*
 - **Operator-driven, not self-spreading.** Exploit handlers stop once they have shown code
   execution. Installing on another host is a separate SSH `propagate` task (direct or relayed)
   that the operator must issue. *(code)*
@@ -66,16 +66,16 @@ strings, including the author's own comments, and not exercised by us).
   **pure-Python secp256k1/Keccak-256/RIPEMD-160/BIP32** for offline key-to-address derivation.
   Includes **Android/Termux** targeting. *(code)*
 - **Credential spray.** POP3/IMAP/SMTP/HTTP-POST, deliberately slow, with lockout detection. *(code)*
-- **Pinned-TLS C2 with alternatives.** Pinned TLS on :41443 is what we saw and tested; HTTPS,
+- **Pinned-TLS C2 with alternatives.** Pinned TLS on :41443 is what I saw and tested; HTTPS,
   DNS, DoH and peer-relay transports and an optional end-to-end layer exist in code. *(sensor, lab, code)*
 - **Dormancy and self-removal.** `ghost` commands park and wake an implant; a deadman switch
   removes it after a time limit or a long loss of contact. *(code)*
 
 ---
 
-## What we saw
+## What I saw
 
-On 2026-11-07 an operator at `87.232.225.129` worked on our Docker API decoy for about seven hours.
+On 2026-11-07 an operator at `87.232.225.129` worked on my Docker API decoy for about seven hours.
 The same address served the implant and was named as its C2, so scanning, staging and control all
 ran from one host. *(sensor)*
 
@@ -93,7 +93,7 @@ ran from one host. *(sensor)*
 
 The entries describe the commands the operator sent to the decoy.
 
-Three things stand out, and they are our reading, not something the records state. The wallet
+Three things stand out, and they are my reading, not something the records state. The wallet
 search came first, hours before any implant: the money was the point and the implant followed. The
 hardware inventory, GPU included, came just before the second, more careful deployment. And the
 hours-long gaps between steps look like a person or a slow work queue, not one script running end
@@ -102,7 +102,7 @@ to end.
 **Two deployments, two ports.**
 
 - *First (11:27).* The binary was given nothing but an endpoint argument,
-  `87.232.225.129:41443`, with no config file. In our lab the same binary exits at once when it has
+  `87.232.225.129:41443`, with no config file. In my lab the same binary exits at once when it has
   no config file, even with an endpoint argument (§3.5), which may be why the operator came back.
 - *Second (13:08).* A config file was written first. It held an agent ID, the operator's
   pre-shared key, a certificate pin (§7), `sleep` of 10 and an endpoint of `87.232.225.129:80` —
@@ -114,8 +114,8 @@ The config uses the key names `agent_id` and `endpoint`. The code accepts these 
 `endpoint` into its internal `endpoints` list *(code)*.
 
 Both endpoints are a bare `host:port`, which the code treats as pinned TLS (§3.1). The port-80
-listener would therefore have to answer both plain HTTP (the loader) and TLS. We did not test
-that: we made no contact with the C2. We do not publish the pre-shared key.
+listener would therefore have to answer both plain HTTP (the loader) and TLS. I did not test
+that: I made no contact with the C2. I do not publish the pre-shared key.
 
 ---
 
@@ -127,15 +127,15 @@ that: we made no contact with the C2. We do not publish the pre-shared key.
 | Packaging | PyInstaller one-file, **Python 3.11**, stripped ELF x86-64 |
 | Size | 9,068,800 bytes (9.1 MB / 8.6 MiB) |
 | SHA-256 | `42a822dbb4559f954fb9627d64d8c955f50c63cf49423e1af18e4bd092d89e95` |
-| VirusTotal | 24/74 on 2026-11-29 (label `trojan.abtrojan/multiverze`). Our pipeline does not upload to VirusTotal, but it shared the sample with MalwareBazaar at 11:41 UTC on 2026-11-07; VirusTotal first saw the file three minutes later, most likely through that sharing. We have no recorded reading from the day of capture. |
+| VirusTotal | 24/74 on 2026-11-29 (label `trojan.abtrojan/multiverze`). My pipeline does not upload to VirusTotal, but it shared the sample with MalwareBazaar at 11:41 UTC on 2026-11-07; VirusTotal first saw the file three minutes later, most likely through that sharing. I have no recorded reading from the day of capture. |
 | Public reporting | None found (as of 2026-12-05) |
 
-Earlier revisions said "~2/75 at capture". We could not find a recorded source for that figure and
+Earlier revisions said "~2/75 at capture". I could not find a recorded source for that figure and
 have withdrawn it, along with the claim that the sample was lightly detected.
 
 > **Naming note.** The `s1ngularity` string is also the name used in a 2025 supply-chain incident
-> affecting Nx packages. We found **no evidence of a link** and make no attribution: the code and
-> infrastructure we examined share nothing with that incident beyond the name, and we cannot say
+> affecting Nx packages. I found **no evidence of a link** and make no attribution: the code and
+> infrastructure I examined share nothing with that incident beyond the name, and I cannot say
 > whether the name is a coincidence or a borrowing.
 
 ---
@@ -174,7 +174,7 @@ in the lab. All 92 entries:
 `sprawl`, `spray`, `sshexec`, `standup`, `superbia`, `sysinfo`, `tcprace`, `troll`, `uninstall`,
 `vsftpd`, `wallets`, `watch`
 
-Grouped by function. Descriptions marked *(name only)* are inferred from the command name: we
+Grouped by function. Descriptions marked *(name only)* are inferred from the command name: I
 recovered a handler for them but no docstring or status text, so treat them as unconfirmed.
 
 - **Execution / in-memory:** `memexec`, `shinject`, `rop` (see §4.4), `pyexec` (run pushed Python
@@ -223,9 +223,9 @@ So the sins are a naming flourish over existing capability, not a hidden second 
 
 ## 3. Command-and-control protocol
 
-The channel we observed and tested is **JSON over certificate-pinned TLS** (TLS 1.3 negotiated in
+The channel I observed and tested is **JSON over certificate-pinned TLS** (TLS 1.3 negotiated in
 lab; the ClientHello offers 1.0–1.3). The code supports four other transports and an **optional**
-end-to-end encryption layer that was **off** in our lab run (the `hello` beacon carried
+end-to-end encryption layer that was **off** in my lab run (the `hello` beacon carried
 `"e2e":null`).
 
 ### 3.1 Transports
@@ -233,7 +233,7 @@ end-to-end encryption layer that was **off** in our lab run (the `hello` beacon 
 Five transports are selected by URI scheme *(code, except where noted)*:
 
 - **`tls://` — certificate-pinned TLS** to a self-signed listener. The author's comments use port
-  41443; on our sensor the operator used 41443 and then 80.
+  41443; on my sensor the operator used 41443 and then 80.
   A bare `host:port` endpoint defaults to this scheme, which is the form both observed deployments
   used *(sensor)*. **Lab-confirmed:** TLS 1.3 negotiated (the client offers 1.0–1.3; the server
   selects); the pin is **`sha256(getpeercert(binary_form=True))` in lowercase hex**, compared with
@@ -244,9 +244,9 @@ Five transports are selected by URI scheme *(code, except where noted)*:
   (443, real certificate, SNI) ... The cert pin belongs to the self-signed 41443 listener and does
   NOT match caddy's leaf, so Web relies on PKI. If the target's CA store is too old to build a chain
   we fall back to the pinned tls endpoint instead of dropping the node." So the author treats HTTPS
-  as the primary path and pinned TLS as the fallback, but pinned TLS is the only one we saw in use,
+  as the primary path and pinned TLS as the fallback, but pinned TLS is the only one I saw in use,
   and nothing ties a :443 endpoint to the observed C2 address. A `pin_web` key exists in the config
-  schema; we did not find it used on this path.
+  schema; I did not find it used on this path.
 - **`peer://`** — JSON lines to another implant on the LAN, which relays to the C2.
 - **`dns://`** — DNS-over-TCP; JSON messages → lowercase base32 → 48-char labels; a message is
   one or more queries headed by `[rid, seq, n]` labels. Replies are JSON envelopes `{"rid","m"}` in
@@ -282,7 +282,7 @@ The key schedule is grounded in the bytecode (constants read literally; absent i
   rule for it; that was wrong and the rule is withdrawn.
 - **Code/module-hash labels:** separate HKDF label strings `code_hash`, `modules_hash`, `knowledge`
   appear in the module, but on the C2 session key the derivation uses `info=None`; these labels are
-  associated with the encrypted on-disk module store / integrity binding rather than, as far as we
+  associated with the encrypted on-disk module store / integrity binding rather than, as far as I
   can confirm, the C2 session key itself.
 
 In summary: ephemeral X25519 → ECDH → HKDF-SHA256(salt=`"s1n-e2e"`,
@@ -347,12 +347,12 @@ endpoint selects the pinned-TLS transport.
 
 **On the sensor** the operator tried both ways: first the bare binary with an endpoint argument and
 no config file, then, about 100 minutes later, an `agent.json` selected through `AGENT_CONF` (see
-*What we saw*). Earlier revisions of this report said the config was never captured. That was
+*What I saw*). Earlier revisions of this report said the config was never captured. That was
 wrong: it is in the sensor's command records.
 
 ### 3.6 Command channel (lab-driven)
 
-Running the sample against our own listener showed the message flow — newline-delimited JSON over
+Running the sample against my own listener showed the message flow — newline-delimited JSON over
 the pinned-TLS connection *(lab)*:
 
 - **`hello`** (bot→server): the registration beacon. The server must acknowledge it or the bot
@@ -367,7 +367,7 @@ the pinned-TLS connection *(lab)*:
 - **`result`** (bot→server): structured result with an exit code and output. An unknown command
   returns an error result, confirming structured dispatch.
 
-We validated this with one benign task; no capability command was run.
+I validated this with one benign task; no capability command was run.
 
 ---
 
@@ -383,8 +383,8 @@ What sits behind each one varies, so every row below carries a level:
   unfinished step.
 - **Check** — a version or state check, sometimes with a separate exploit mode.
 
-Levels are read from handler names and the author's own status strings *(code)*. **We did not run
-any exploit handler**, so they describe what the code claims, not what we saw work.
+Levels are read from handler names and the author's own status strings *(code)*. **I did not run
+any exploit handler**, so they describe what the code claims, not what I saw work.
 
 ### 4.2 CVE list (34)
 
@@ -445,8 +445,8 @@ the polkit race. The others check for the condition and leave exploitation to a 
 **Handlers with no CVE string:** an unauthenticated Docker API handler (Exploit; the same kind of
 exposure this sample arrived through), a Bluetooth proximity probe (Probe; the author's own string
 says it is "not RCE"), a neighbour-table MAC lookup (recon), a lighttpd banner check, a probe of
-port 62078 (Apple's lockdownd, the iOS pairing/sync service), and `silenttcp`, whose purpose we
-could not determine. We have no evidence about what, if anything, the last three are meant to
+port 62078 (Apple's lockdownd, the iOS pairing/sync service), and `silenttcp`, whose purpose I
+could not determine. I have no evidence about what, if anything, the last three are meant to
 exploit.
 
 ### 4.3 How the handlers are driven
@@ -629,11 +629,11 @@ so a cron keeper and a boot hook racing each other still leave exactly one proce
   all of them.
 
 - **Lab-confirmed install (user-level):** on first check-in the sample installed three mechanisms
-  (systemd user unit, cron keeper, autostart), under the name our lab config set, and reported them to the server in a `note`
+  (systemd user unit, cron keeper, autostart), under the name my lab config set, and reported them to the server in a `note`
   (`armed:[systemd-user,cron,autostart]`).
 
 - **Dormancy:** the `ghost` commands let the operator park an implant and wake it later.
-  `ghost_pull` fetches `manifest.json` and `knowledge.enc` and stores them under `~/.s1n/`. We did
+  `ghost_pull` fetches `manifest.json` and `knowledge.enc` and stores them under `~/.s1n/`. I did
   not determine what the encrypted pack contains, or whether it is the same store the `ext*`
   commands load extensions from.
 
@@ -698,8 +698,8 @@ CVE-2024-27198, CVE-2022-0543, CVE-2011-2523, CVE-2014-3120.
   `/agent.bin.arm64` and `/agent.bin.armv7` (named in the deployment script), and a check-in path
   `/p?h=<hostname>`
 - C2 endpoints given to the implant: `:41443` (first deployment, launch argument) and `:80`
-  (second deployment, config file). We made no live contact with either.
-- C2 certificate pin, from the operator's config (SHA-256 of the certificate; we never saw the
+  (second deployment, config file). I made no live contact with either.
+- C2 certificate pin, from the operator's config (SHA-256 of the certificate; I never saw the
   certificate itself): `59a7c319eab6de76bbf1607f5fa0109173b7eeff780ef7337cec74cdaf3e4d31`
 - Staging on the victim: `/tmp/z`; `/tmp/.rr/` holding `agent.json`, `z1` and `log`; process
   started with `AGENT_CONF=/tmp/.rr/agent.json`
@@ -713,8 +713,8 @@ CVE-2024-27198, CVE-2022-0543, CVE-2011-2523, CVE-2014-3120.
 
 - **Network:** the channel is TLS, so hunt the **handshake and connection behaviour**, not
   plaintext: a client doing TLS to **:41443**, or TLS on **port 80**, with no SNI and a long-lived
-  connection with periodic heartbeats. The port is the operator's choice; both were used on our
-  sensor. The heartbeat interval follows the config's `sleep` value (10 seconds in the config we
+  connection with periodic heartbeats. The port is the operator's choice; both were used on my
+  sensor. The heartbeat interval follows the config's `sleep` value (10 seconds in the config I
   captured), so it is not a fixed indicator.
   Also: sustained **base32 TXT** volume to one resolver (the `dns://`/`doh://` transports, from
   code).
@@ -730,7 +730,7 @@ CVE-2024-27198, CVE-2022-0543, CVE-2011-2523, CVE-2014-3120.
     the bytecode contains no `set_ciphers` or `minimum_version` override. That points to a CPython
     built with `--with-ssl-default-suites=openssl`, which lets OpenSSL's defaults through. Some
     distributions build Python this way, Fedora and RHEL among them. **This is a lead, not a
-    finding:** we did not examine the bundled libraries, so we cannot name the build environment.
+    finding:** I did not examine the bundled libraries, so I cannot name the build environment.
   - **Not unique:** any application on the same kind of Python build that keeps the defaults will
     match. Combine with the port, no SNI and connection behaviour.
   - **May vary:** the bundled OpenSSL reads its configuration from the path compiled into it; where
@@ -756,7 +756,7 @@ CVE-2024-27198, CVE-2022-0543, CVE-2011-2523, CVE-2014-3120.
   **Withdrawn:** sid 9100001, which matched `s1n-e2e` on the wire. That string is never sent, so
   the rule could not fire; remove it if you deployed the earlier file. **Tested** with Suricata 7.0.3:
   the file loads without errors or warnings, and replaying the published capture fires sids 9100003,
-  9100004 and 9100002. Sid 9100005 (port 80) loads but is not exercised, because we have no
+  9100004 and 9100002. Sid 9100005 (port 80) loads but is not exercised, because I have no
   port-80 capture.
 
 ---
@@ -772,7 +772,7 @@ CVE-2024-27198, CVE-2022-0543, CVE-2011-2523, CVE-2014-3120.
   six modules' extracted string constants were reviewed, surfacing the complete CVE list (the automated
   pass had missed several), the shinject/rop injection primitives, the credential spray module, full
   wallet-extension IDs, and all API-key regex patterns. Spot-checked by hand against the bytecode.
-  (4) **TLS fingerprint capture** (dated 2026-12-05 in our notes; we could not match that date to the
+  (4) **TLS fingerprint capture** (dated 2026-12-05 in my notes; I could not match that date to the
   lab logs, though the published PCAP itself checks out): lab detonation of the real sample on an isolated
   Ubuntu 24.04 (noble) VM against a TLS sink with tcpdump, capturing the ClientHello for JA3/JA4
   extraction. The PCAP is published for
@@ -802,7 +802,7 @@ CVE-2024-27198, CVE-2022-0543, CVE-2011-2523, CVE-2014-3120.
 
 ## 10. Lateral movement
 
-**Nothing in the code we reviewed spreads on its own** *(code)*. Exploit handlers stop once they
+**Nothing in the code I reviewed spreads on its own** *(code)*. Exploit handlers stop once they
 have shown code execution, and installing on a new host is a separate `propagate` task the operator
 must issue. A `plague` command is advertised in the beacon but has no handler in this build.
 
@@ -816,7 +816,7 @@ must issue. A `plague` command is advertised in the beacon but has no handler in
 Deployment copies Python source (`agent.py`, `steal.py`, `exploits.py`, `bip39.py`, `dnsframe.py`
 where available, and the BIP-39 wordlist) in base64 chunks over SSH, writes a fresh `agent.json` on
 the target, and starts it with the target's own `python3`. **`cryptokeys.py` is not copied**, so
-nodes installed this way lack offline address derivation. The files we extracted from the captured
+nodes installed this way lack offline address derivation. The files I extracted from the captured
 PyInstaller build are compiled modules and the wordlist, with no `.py` source among them, so this
 particular binary may not be able to propagate itself as shipped.
 
@@ -843,17 +843,17 @@ s1n-1.5 is a **broad, maintained, operator-driven** post-exploitation toolkit.
 - **The stealer is the most finished part.** Offline address derivation in pure Python, so the
   victim host makes no balance lookups, shows attention to staying quiet.
 - **The sins are branding.** Five aliases and two empty names.
-- **The intrusion matched the tool.** On our sensor the operator hunted wallets first, sized the
+- **The intrusion matched the tool.** On my sensor the operator hunted wallets first, sized the
   hardware, and only then installed the implant, by hand, over seven hours.
 
 The Python/PyInstaller form is unusual for this capability level. The operator serves both a glibc build (needs ≥2.35) and an
-**`agent.bin.alpine` musl build**. The musl build was offered by the loader but we did not save it;
+**`agent.bin.alpine` musl build**. The musl build was offered by the loader but I did not save it;
 only the glibc build (`42a822db…`) is in hand.
 
-Against our [Heyiwei/LTM2](https://github.com/its-pickle-rickk/Heyiwei) work: s1n is the **broader
+Against my [Heyiwei/LTM2](https://github.com/its-pickle-rickk/Heyiwei) work: s1n is the **broader
 specimen** — Heyiwei is a 4-service RAT (shell/exec/push/pull) with no exploit chain, no stealer and
-no credential spray. Heyiwei remains the **deeper protocol analysis** (we broke a bespoke encrypted
-protocol live); for s1n we validated the protocol in the lab and recovered the C2 address from the
+no credential spray. Heyiwei remains the **deeper protocol analysis** (I broke a bespoke encrypted
+protocol live); for s1n I validated the protocol in the lab and recovered the C2 address from the
 sensor records. The C2 (`87.232.225.129`) was unreachable by 2026-11-16.
 
 ---

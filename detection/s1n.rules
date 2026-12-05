@@ -1,8 +1,8 @@
 # Suricata rules — s1n-1.5 C2
 # Phoenix A honeypot project, 2026-11-16 (revision 4, 2026-12-05)
 #
-# The channel the operator configured, and the one we lab-tested, is JSON over
-# certificate-pinned TLS with no SNI. The port is the operator's choice: on our sensor
+# The channel the operator configured, and the one I lab-tested, is JSON over
+# certificate-pinned TLS with no SNI. The port is the operator's choice: on my sensor
 # the implant was pointed at 41443 and, in a second deployment, at 80. The payload is encrypted, so these rules
 # work from the TLS handshake. The JA3 hash was captured in the lab from the glibc
 # x86_64 build (42a822db) on Ubuntu 24.04. The Alpine/musl build bundles a different
@@ -13,21 +13,21 @@
 # The JA3 rules need ja3 fingerprinting enabled in suricata.yaml.
 # Tested 2026-12-05 with Suricata 7.0.3: the file loads without errors or warnings, and
 # replaying detection/s1n_clienthello.pcap fires sids 9100003, 9100004 and 9100002.
-# Sid 9100005 (port 80) loads but is not exercised, because we have no port-80 capture.
+# Sid 9100005 (port 80) loads but is not exercised, because I have no port-80 capture.
 # Tune before production; sids are in a local range.
 #
 # WITHDRAWN in revision 2: sid 9100001 matched content "s1n-e2e" on the wire. That
 # string is only a key-derivation constant inside the implant and is never sent,
 # so the rule could not fire. Remove it if you deployed the earlier file.
 
-# 1) JA3 + :41443 — the highest-confidence network match we can offer.
+# 1) JA3 + :41443 — the highest-confidence network match I can offer.
 alert tls any any -> any 41443 (msg:"s1n-1.5 pinned-TLS C2 JA3 + :41443"; \
     ja3.hash; content:"c12b4ccd5320bbb380ca1a9df90f771d"; \
     classtype:trojan-activity; reference:url,github.com/its-pickle-rickk/S1n; \
     threshold:type limit, track by_src, seconds 300, count 1; \
     sid:9100003; rev:3;)
 
-# 1b) JA3 on port 80 — the second deployment on our sensor pointed the pinned-TLS
+# 1b) JA3 on port 80 — the second deployment on my sensor pointed the pinned-TLS
 #     transport at port 80. A TLS handshake on port 80 is unusual in itself.
 alert tls any any -> any 80 (msg:"s1n-1.5 pinned-TLS C2 JA3 on port 80"; \
     ja3.hash; content:"c12b4ccd5320bbb380ca1a9df90f771d"; \
