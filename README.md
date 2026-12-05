@@ -41,10 +41,10 @@ transports and an **optional** bespoke end-to-end layer (X25519 + HKDF-SHA256 + 
   `bip39`, `dnsframe`) behind a ~80-verb RAT dispatcher with runtime-loadable external modules.
 - **34 named CVEs, spanning 2011–2026.** The exploit module explicitly names 34 CVEs —
   14 local privilege escalation (the overlay row covers 3), 10 remote service exploitation, and 10 novel 2026 CVEs
-  (including 2 additional kernel LPEs). The most significant: **CVE-2026-98432** (Linux kernel
+  (including 3 kernel LPEs). The most significant: **CVE-2026-98432** (Linux kernel
   TCP use-after-free, kernel CNA CVSS 9.8, published 2026-10-15 — roughly three weeks before
   capture).
-- **12-rung local root ladder** (pre-2026) **+ 2 novel 2026 kernel LPEs** (Copy Fail, pedit COW).
+- **12-rung local root ladder** (pre-2026) **+ 3 novel 2026 kernel LPEs** (Copy Fail, pedit COW, OVSwrap).
   `privesc` runs checks for PwnKit, DirtyPipe, Baron Samedit, polkit dbus race, DirtyCow, sudo
   bypass, overlay escapes, sudoedit, nf_tables, Looney Tunables, OverlayFS xattr, and runc escape —
   each with a version check; five with weaponized runners (gcc builds, splice(2) via ctypes,
@@ -95,7 +95,7 @@ loaded at runtime (`extload`/`extcall`/`extlist`/`extunload`) from an encrypted 
 | Module | Role |
 |---|---|
 | `agent` | C2 beacon, ~80-verb RAT dispatch, in-memory execution, persistence, deadman |
-| `exploits` | 34-CVE exploit chain (10 remote + 14 local privesc + 10 novel 2026 incl. 2 kernel LPE) |
+| `exploits` | 34-CVE exploit chain (10 remote + 14 local privesc + 10 novel 2026 incl. 3 kernel LPE) |
 | `steal` | Browser credentials, cloud/dev secrets, AI-assistant tokens, shell histories |
 | `cryptokeys` | Cryptocurrency wallet / keystore / seed extraction |
 | `bip39` | Mnemonic detection + API-key regex scanning + classification |
@@ -319,12 +319,12 @@ Node.js, Nginx, and **Log4Shell** (JNDI probe injection across User-Agent/X-Api-
 | CVE-2026-24061 | `check_telnetd` | telnetd |
 | CVE-2026-109618 | `check_php2shell` | PHP OOM (Oct 2026 emergency release) |
 | CVE-2026-109619 | `check_php2shell` | PHP UAF (Oct 2026 emergency release) |
-| CVE-2026-111497 | `check_node2shell` | Node.js |
+| CVE-2026-111497 | `check_node2shell` | Brotli decoder overflow (handler targets Node.js) |
 | CVE-2026-42945 | `check_nginx2shell` | Nginx |
 | CVE-2026-42533 | `check_nginx42533` | Nginx (second CVE) |
 | CVE-2026-31431 | `check_copyfail` | Linux kernel algif_aead "Copy Fail" (LPE, CVSS 7.8) |
 | CVE-2026-46331 | `check_peditcow` | Linux kernel act_pedit "pedit COW" (LPE) |
-| CVE-2026-64531 | `check_ovswrap` | Open vSwitch |
+| CVE-2026-64531 | `check_ovswrap` | Linux kernel openvswitch "OVSwrap" (LPE) |
 
 > **Note:** The binary explicitly contains CVE identifier strings for all 34 CVEs above (e.g.
 > `CVE-2026-109618_php2shell_oom`, `CVE-2021-44228` referenced via the `log4shell` handler name).
@@ -569,7 +569,10 @@ CVE-2024-27198, CVE-2022-0543, CVE-2011-2523, CVE-2014-3120.
   on :443), so the payload is TLS-encrypted — hunt the **TLS behaviour**, not plaintext: a client doing
   TLS1.3 to **:41443** that **pins a self-signed cert**, no SNI, periodic fixed-interval reconnects (the
   beacon loop). The `s1n-e2e` magic is on the wire **only** when the optional E2E layer is enabled. Also:
-  sustained **base32 TXT** volume to one resolver (the `dns://`/`doh://` fallback).
+  sustained **base32 TXT** volume to one resolver (the `dns://`/`doh://` fallback). **Gap:** no JA3/JA4
+  fingerprint was captured (lab detonation used a TLS sink, not a packet capture; the server cert was
+  not preserved). A JA3/JA4 of the bot's ClientHello would be the best passive network indicator for
+  this pinned-TLS channel.
 - **Host/EDR:** the `systemd-resolved-helper.desktop` autostart + a `c2-un-*` transient systemd unit;
   reads of browser "Safe Storage" + `~/.config/{openai,anthropic}` + `~/.aws/credentials` in one
   process; `knowledge.enc` / `ghost_dir` on disk.
@@ -632,11 +635,11 @@ The agent install directory is `~/.s1n`.
 s1n-1.5 is a **broad, modern, and operationally current** post-exploitation framework:
 
 - **34 named CVEs** — 14 pre-2026 local privesc (5 with weaponized runners),
-  10 remote service exploits (+ 3 non-CVE), and 10 novel 2026 CVEs (including 2 kernel LPEs)
+  10 remote service exploits (+ 3 non-CVE), and 10 novel 2026 CVEs (including 3 kernel LPEs)
   demonstrating active development.
 - **Fileless execution primitives** (memexec, shinject, rop) that go well beyond the typical Python RAT —
-  ptrace shellcode injection and ROP-chain remote syscalls are techniques from red-team toolkits, not
-  commodity malware.
+  ptrace shellcode injection and ROP-chain remote syscalls are techniques seen in frameworks like
+  Cobalt Strike and Sliver, not commodity malware.
 - **Offline cryptocurrency derivation** with pure-stdlib secp256k1/keccak256/RIPEMD-160/BIP32 — an
   operationally sophisticated design that avoids leaving network traces on the victim.
 - **9 browser wallet extensions targeted by Chrome ID**, with MetaMask vault decryption built in.

@@ -2,7 +2,7 @@
 # Phoenix A honeypot project, 2026-11-16
 # NOTE: the primary C2 is pinned TLS (HTTPS POST /api/<verb> on :443, fallback :41443),
 # so the application payload is usually encrypted. These rules target the cases where the
-# s1n-e2e layer is observable: the peer:// transport, a plaintext/MITM path, or pre-TLS bytes.
+# s1n-e2e layer is observable (peer:// transport, plaintext/MITM path), or the TLS handshake itself.
 # Validate + tune (sids are in a local range) before production.
 
 # 1) s1n E2E record magic in any TCP stream (strongest single indicator)
