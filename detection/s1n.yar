@@ -30,13 +30,14 @@ rule s1n_framework
         $e2e_priv = "E2E_PRIV" ascii
         $e2e_pub  = "E2E_PUB" ascii
 
-        // deadly-sins module codenames (6 of 7; ira absent)
+        // deadly-sins module codenames (all 7)
         $sin1 = "avaritia" ascii
         $sin2 = "luxuria" ascii
         $sin3 = "invidia" ascii
         $sin4 = "superbia" ascii
         $sin5 = "gula" ascii
         $sin6 = "acedia" ascii
+        $sin7 = "ira" ascii
 
         // attribution strings
         $attr1 = "exported by sky c2" ascii nocase
@@ -57,7 +58,7 @@ rule s1n_framework
         // no file-format gate: match pyc, memory, or uncompressed forms
         ( $ver and $magic ) or
         ( $magic and ($e2e_priv or $e2e_pub) ) or
-        ( 4 of ($sin1, $sin2, $sin3, $sin4, $sin6) ) or
+        ( 4 of ($sin*) ) or
         ( any of ($attr*) and any of ($sin*) ) or
         ( $magic and 2 of ($m*) )
 }

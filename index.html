@@ -159,20 +159,20 @@ a:hover{border-bottom-color:var(--accent)}
       <p>s1n-1.5 is a full-capability Linux implant shipped as a single ~8.6&nbsp;MB PyInstaller ELF. It carries
       <strong>34 named CVEs</strong> (including a three-week-old kernel TCP race), fileless process injection via ptrace
       and ROP chains, offline cryptocurrency wallet derivation with pure-stdlib cryptography, and a cert-pinned
-      TLS&nbsp;1.3 C2 channel with DNS/DoH fallback. It was lightly detected (~2/75 on VirusTotal at capture,
+      TLS C2 channel (TLS&nbsp;1.3 negotiated; client offers 1.0&ndash;1.3) with DNS/DoH fallback. It was lightly detected (~2/75 on VirusTotal at capture,
       2026-11-07), undocumented in
-      public reporting, and its command modules are codenamed after the <strong>deadly sins</strong>
-      (six of the classical seven; <code class="inl">ira</code> is absent).</p>
+      public reporting (as of 2026-12-05), and its command modules are codenamed after the <strong>deadly sins</strong>
+      (all seven of the classical set).</p>
     </div>
     <div class="facts">
       <span class="fact"><b>34</b> named CVEs</span>
       <span class="fact"><span class="s">~2/75</span> VT at capture</span>
-      <span class="fact"><b>6</b> modules &middot; 62 verbs</span>
-      <span class="fact">cert-pinned TLS 1.3 &middot; X25519 + AES-GCM E2E</span>
+      <span class="fact"><b>6</b> modules &middot; 92 verbs</span>
+      <span class="fact">cert-pinned TLS &middot; X25519 + AES-GCM E2E</span>
       <span class="fact">PyInstaller &middot; Python 3.11</span>
       <span class="fact">fileless: ptrace &middot; ROP &middot; memfd</span>
     </div>
-    <h3>The deadly sins <span style="font-weight:400;font-size:.85em;color:var(--muted)">(ira absent)</span></h3>
+    <h3>The deadly sins</h3>
     <div class="sins">
       <span class="sin">avaritia</span>
       <span class="sin">luxuria</span>
@@ -180,6 +180,7 @@ a:hover{border-bottom-color:var(--accent)}
       <span class="sin">superbia</span>
       <span class="sin">gula</span>
       <span class="sin">acedia</span>
+      <span class="sin">ira</span>
     </div>
   </div>
 
@@ -188,7 +189,7 @@ a:hover{border-bottom-color:var(--accent)}
   <!-- ARCHITECTURE -->
   <section>
     <span class="kick">01 &middot; Architecture</span>
-    <h2>Six modules, one dispatcher</h2>
+    <h2>Six modules, 92 verbs</h2>
     <div class="prose">
       <p>s1n is organized as an <code class="inl">agent</code> core that dispatches to named modules. External
       modules can be loaded at runtime from an encrypted on-disk store. The deadly-sins codenames appear in
@@ -199,11 +200,11 @@ a:hover{border-bottom-color:var(--accent)}
       <table>
         <thead><tr><th>Module</th><th>Role</th></tr></thead>
         <tbody>
-          <tr><td class="m">agent</td><td>C2 beacon, 62-verb RAT dispatch, in-memory execution, persistence, deadman</td></tr>
+          <tr><td class="m">agent</td><td>C2 beacon, 92-verb RAT dispatch, in-memory execution, persistence, deadman</td></tr>
           <tr><td class="m">exploits</td><td>34-CVE exploit chain (10 remote + 14 local privesc + 10 novel 2026 incl. 3 kernel LPE)</td></tr>
           <tr><td class="m">steal</td><td>Browser credentials, cloud/dev secrets, AI-assistant tokens, shell histories</td></tr>
           <tr><td class="m">cryptokeys</td><td>Cryptocurrency wallet / keystore / seed extraction</td></tr>
-          <tr><td class="m">bip39</td><td>Mnemonic detection + 20+ API-key regex patterns + classification</td></tr>
+          <tr><td class="m">bip39</td><td>Mnemonic detection + 24 API-key regex patterns + classification</td></tr>
           <tr><td class="m">dnsframe</td><td>DNS-tunnel (TXT/base32) exfiltration transport</td></tr>
         </tbody>
       </table>
@@ -239,6 +240,28 @@ a:hover{border-bottom-color:var(--accent)}
           <tr><td>CVE-2023-4911</td><td>glibc ld.so (Looney Tunables)</td><td>overflow differential</td></tr>
           <tr><td>CVE-2021-3493</td><td>Ubuntu OverlayFS xattr</td><td>userns xattr chain</td></tr>
           <tr><td>CVE-2024-21626</td><td>runc container escape</td><td>version + container detection</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Remote service exploitation (10 CVEs + 3 non-CVE)</h3>
+    <div class="tw">
+      <table class="lin">
+        <thead><tr><th>CVE</th><th>Component</th><th>In s1n as</th></tr></thead>
+        <tbody>
+          <tr><td>CVE-2021-44228</td><td>Log4j (Log4Shell)</td><td>JNDI probe across UA/X-Api-Version/Referer</td></tr>
+          <tr><td>CVE-2022-22965</td><td>Spring4Shell</td><td>safe version probe</td></tr>
+          <tr><td>CVE-2017-5638</td><td>Struts2 OGNL</td><td>Runtime.exec(String[]) array overload</td></tr>
+          <tr><td>CVE-2019-11043</td><td>php-fpm</td><td>check_phpfpm</td></tr>
+          <tr><td>CVE-2023-46604</td><td>ActiveMQ</td><td>safe version probe</td></tr>
+          <tr><td>CVE-2023-22515</td><td>Confluence</td><td>safe version probe</td></tr>
+          <tr><td>CVE-2024-27198</td><td>TeamCity</td><td>safe version probe</td></tr>
+          <tr><td>CVE-2022-0543</td><td>Redis Lua escape</td><td>full RCE with uid proof</td></tr>
+          <tr><td>CVE-2011-2523</td><td>vsftpd 2.3.4 backdoor</td><td>full RCE with uid proof</td></tr>
+          <tr><td>CVE-2014-3120</td><td>Elasticsearch Groovy</td><td>full RCE via groovy exec</td></tr>
+          <tr><td>&mdash;</td><td>Docker API unauth</td><td>bind-mount root</td></tr>
+          <tr><td>&mdash;</td><td>L2 MAC resolve (ARP)</td><td>check_mac</td></tr>
+          <tr><td>&mdash;</td><td>BlueBorne/BlueFrag BT</td><td>needs BT adapter + proximity</td></tr>
         </tbody>
       </table>
     </div>
@@ -319,7 +342,7 @@ a:hover{border-bottom-color:var(--accent)}
     <div class="prose">
       <p>AWS / GCP / Azure / Kubernetes / Docker / Git credentials. SSH keys. AI-assistant tokens
       (OpenAI, Anthropic, HuggingFace, OpenRouter). Discord / Slack / Telegram / Steam sessions. KeePass
-      databases. Shell histories (10 files). 20+ API-key regex patterns covering every major cloud, payment,
+      databases. Shell histories (10 files). 24 API-key regex patterns covering every major cloud, payment,
       and messaging service.</p>
     </div>
 
@@ -336,15 +359,17 @@ a:hover{border-bottom-color:var(--accent)}
     <span class="kick">05 &middot; Command &amp; control</span>
     <h2>Cert-pinned TLS with four fallback transports</h2>
     <div class="prose">
-      <p>The primary channel is <strong>plaintext JSON over cert-pinned TLS 1.3</strong> (lab-confirmed). The bot
-      authenticates with a PSK and pins the C2 certificate. Four transport schemes are selected by URI prefix:</p>
+      <p>The primary channel is <strong>plaintext JSON over cert-pinned TLS</strong> (TLS&nbsp;1.3 negotiated in
+      lab; client offers 1.0&ndash;1.3). The bot authenticates with a PSK and pins the C2 certificate
+      (<code class="inl">sha256(DER cert)</code>, not the public key). Five transport schemes are selected by URI prefix:</p>
     </div>
     <div class="tw">
       <table>
         <thead><tr><th>Transport</th><th>Details</th></tr></thead>
         <tbody>
-          <tr><td class="m">HTTPS :443</td><td>Primary &mdash; <code class="inl">POST /api/&lt;verb&gt;</code> to a Caddy-fronted endpoint. Blends with ordinary HTTPS.</td></tr>
-          <tr><td class="m">TLS :41443</td><td>Fallback &mdash; cert-pinned self-signed listener. Pin = <code class="inl">sha256(getpeercert(binary_form=True))</code>.</td></tr>
+          <tr><td class="m">https://</td><td>Primary &mdash; <code class="inl">POST /api/&lt;verb&gt;</code> to :443 (Caddy-fronted). Sends SNI. Blends with ordinary HTTPS.</td></tr>
+          <tr><td class="m">tls://</td><td>Fallback &mdash; cert-pinned self-signed :41443. No SNI (<code class="inl">wrap_socket</code> without <code class="inl">server_hostname</code>).</td></tr>
+          <tr><td class="m">peer://</td><td>Peer-to-peer relay (meshed bots as proxies). Mentioned in code; not observed live.</td></tr>
           <tr><td class="m">dns://</td><td>DNS-over-TCP &mdash; JSON &rarr; base32 &rarr; 48-char labels. TXT replies with <code class="inl">{"rid","m"}</code> envelope.</td></tr>
           <tr><td class="m">doh://</td><td>DNS-over-HTTPS via Quad9 (9.9.9.9). Browser User-Agent.</td></tr>
         </tbody>
@@ -418,17 +443,26 @@ a:hover{border-bottom-color:var(--accent)}
     <span class="kick">08 &middot; Detection</span>
     <h2>Signatures</h2>
     <div class="prose">
-      <p>The primary C2 is pinned TLS, so the payload is usually encrypted.
+      <p>The primary C2 is pinned TLS (TLS&nbsp;1.3 negotiated; client offers 1.0&ndash;1.3), so the
+      payload is usually encrypted.
       <strong>TLS fingerprints</strong> for the <code class="inl">:41443</code> cert-pinned fallback path
-      (lab-captured from the glibc x86_64 build; the Alpine/musl build may differ):
+      (lab-captured from the glibc x86_64 build on Ubuntu 24.04 noble; the Alpine/musl build or a
+      different host OS may differ):
       JA3&nbsp;<code class="inl">c12b4ccd5320bbb380ca1a9df90f771d</code>,
       JA4&nbsp;<code class="inl">t13i311000_e8f1e7e78f70_d41ae481755e</code> &mdash;
-      no SNI, 31 ciphers (including RSA key exchange and CBC-SHA), 10 extensions. The ClientHello offers
+      no SNI (<code class="inl">wrap_socket</code> without <code class="inl">server_hostname</code>),
+      31 ciphers (including RSA key exchange and CBC-SHA), 10 extensions. The ClientHello offers
       TLS&nbsp;1.0&ndash;1.3 with OpenSSL&rsquo;s full default cipher list &mdash; stock CPython&nbsp;3.11
-      restricts to TLS&nbsp;1.2+, so this comes from the PyInstaller-bundled OpenSSL, not Python&rsquo;s
-      defaults. More distinctive than generic Python, but not unique to s1n. Pair with <code class="inl">:41443</code>
-      + no-SNI + periodic reconnects for high confidence. The <code class="inl">:443</code> primary path
-      sends SNI (system CA store), so its fingerprints differ.
+      restricts to TLS&nbsp;1.2+. The bytecode contains no <code class="inl">set_ciphers</code> or
+      <code class="inl">minimum_version</code> override, so the wider list comes from the CPython build
+      being compiled with <code class="inl">--with-ssl-default-suites=openssl</code> (Fedora/RHEL-family
+      packaging). A bundled libssl can still read the host&rsquo;s <code class="inl">openssl.cnf</code>,
+      so the fingerprint may vary by victim OS.
+      More distinctive than generic Python, but not unique to s1n. Pair with <code class="inl">:41443</code>
+      + no-SNI + a persistent connection with ~2&nbsp;s heartbeats for high confidence. The
+      <code class="inl">:443</code> primary path sends SNI
+      (<code class="inl">wrap_socket</code> with <code class="inl">server_hostname</code>),
+      so its fingerprints differ.
       A sanitized ClientHello PCAP is at <a href="detection/s1n_clienthello.pcap">s1n_clienthello.pcap</a>
       (lab IPs only, MACs zeroed) for independent JA3 verification.
       Network rules also target the <code class="inl">s1n-e2e</code> magic (when the optional E2E layer
@@ -464,8 +498,9 @@ alert tls any any -&gt; any any (msg:<span class="st">"s1n-1.5 possible TLS Clie
     $sin1  = <span class="st">"avaritia"</span>    $sin2 = <span class="st">"luxuria"</span>
     $sin3  = <span class="st">"invidia"</span>     $sin4 = <span class="st">"superbia"</span>
     $sin5  = <span class="st">"gula"</span>        $sin6 = <span class="st">"acedia"</span>
+    $sin7  = <span class="st">"ira"</span>
   <span class="kw">condition</span>:
-    ($ver <span class="kw">and</span> $magic) <span class="kw">or</span> (4 <span class="kw">of</span> ($sin1,$sin2,$sin3,$sin4,$sin6))
+    ($ver <span class="kw">and</span> $magic) <span class="kw">or</span> (4 <span class="kw">of</span> ($sin*))
 }</code></pre>
     </div>
   </section>
@@ -487,10 +522,17 @@ alert tls any any -&gt; any any (msg:<span class="st">"s1n-1.5 possible TLS Clie
       <dd><code class="inl">pwned by s1ngularity</code> &middot; <code class="inl">exported by sky c2</code> &middot; <code class="inl">c2bof</code> &middot; <code class="inl">__c2py__</code></dd>
       <dt>Dates</dt>
       <dd>Captured 2026-11-07. C2 dark by 2026-11-16. Analysis published 2026-12-05.</dd>
-      <dt>Sample</dt>
+      <dt>Sample (glibc build)</dt>
       <dd><span class="hash">42a822dbb4559f954fb9627d64d8c955f50c63cf49423e1af18e4bd092d89e95 <button class="cp" data-copy="sha">copy</button></span></dd>
+      <dd style="font-size:12.5px;color:var(--muted)">Alpine/musl build (<code class="inl">agent.bin.alpine</code>) was not captured.</dd>
     </dl>
     <span id="sha" hidden>42a822dbb4559f954fb9627d64d8c955f50c63cf49423e1af18e4bd092d89e95</span>
+    <div class="call" style="margin-top:20px">
+      <p class="h">Naming note</p>
+      <p>The <code class="inl">s1ngularity</code> attribution string collides with an unrelated 2025 Nx
+      supply-chain incident that used the same name. We assert <strong>no link</strong> &mdash; the shared
+      name is coincidental; the codebases, infrastructure, and TTPs are entirely different.</p>
+    </div>
   </section>
 
   <footer>
