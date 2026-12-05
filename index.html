@@ -582,7 +582,7 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
       <li><strong>The port is not fixed.</strong> The operator pointed the same transport at port 80 in the second deployment. A TLS handshake on port 80 is unusual in itself, and the any-port fingerprint rule covers it.</li>
       <li><strong>May vary.</strong> The musl build bundles a different OpenSSL, and OpenSSL configuration on the victim can change the offer. The HTTPS path will also differ whenever the endpoint is a hostname, because it then sends SNI.</li>
       <li><strong>Check it yourself.</strong> A sanitized ClientHello capture is at <a href="detection/s1n_clienthello.pcap">s1n_clienthello.pcap</a> (lab addresses only, MACs and timestamps zeroed).</li>
-      <li><strong>YARA.</strong> The rules target extracted modules or process memory. The PyInstaller archive is compressed, so none of the identifying strings appear in the packed file on disk; match that by hash. The current rule compiles cleanly and matches the extracted <code class="inl">agent</code> and <code class="inl">steal</code> modules. The Suricata rules below have not been run through Suricata by us.</li>
+      <li><strong>YARA.</strong> The rules target extracted modules or process memory. The PyInstaller archive is compressed, so none of the identifying strings appear in the packed file on disk; match that by hash. The current rule compiles cleanly and matches the extracted <code class="inl">agent</code> and <code class="inl">steal</code> modules. The Suricata rules load cleanly in Suricata 7.0.3, and replaying the capture fires the three rules that apply to port 41443; the port-80 rule loads but we have no capture to exercise it.</li>
     </ul>
     <div class="code">
       <div class="cap"><span class="tag">suricata</span> <a href="detection/s1n.rules">s1n.rules</a> &middot; abridged, the file adds thresholds <span class="sp"></span><button class="cp" data-copy="sura">copy</button></div>
@@ -675,11 +675,11 @@ alert tcp any any -&gt; any <span class="nm">41443</span> (msg:<span class="st">
       <li>Exploit levels come from the author&rsquo;s strings. No exploit handler was run.</li>
       <li>Several commands have a handler but no recovered description, and three have no handler at all.</li>
       <li>The musl build was offered by the loader but not saved.</li>
-      <li>The build-environment lead from the TLS fingerprint is unconfirmed, and the Suricata rules are untested.</li>
+      <li>The build-environment lead from the TLS fingerprint is unconfirmed.</li>
     </ul>
     <p class="note"><strong>Revision 4 (2026-12-05).</strong> Resolved the port question from the sensor
     records: the operator deployed twice, with port 41443 and then port 80. Added the C2 certificate pin, the
-    extra loader paths and staging files, and a fingerprint rule for port 80.</p>
+    extra loader paths and staging files, and a fingerprint rule for port 80. Recorded Suricata validation.</p>
     <p class="note"><strong>Revision 3 (2026-12-05).</strong> Added the intrusion timeline from the sensor
     records. Corrected two statements: the operator&rsquo;s config file was captured, and the &ldquo;about 2 of
     75&rdquo; detection figure had no recorded source. Resolved the two open exploit levels. Recorded YARA

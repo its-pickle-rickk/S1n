@@ -754,8 +754,10 @@ CVE-2024-27198, CVE-2022-0543, CVE-2011-2523, CVE-2014-3120.
 - **Suricata:** rules in [`detection/s1n.rules`](detection/s1n.rules): JA3 + `:41443`, JA3 on
   port 80, JA3-only triage, and port triage. The JA3 rules require `ja3` fingerprinting enabled in `suricata.yaml`.
   **Withdrawn:** sid 9100001, which matched `s1n-e2e` on the wire. That string is never sent, so
-  the rule could not fire; remove it if you deployed the earlier file. **Not tested:** we have not
-  run these rules through Suricata.
+  the rule could not fire; remove it if you deployed the earlier file. **Tested** with Suricata 7.0.3:
+  the file loads without errors or warnings, and replaying the published capture fires sids 9100003,
+  9100004 and 9100002. Sid 9100005 (port 80) loads but is not exercised, because we have no
+  port-80 capture.
 
 ---
 
@@ -791,7 +793,7 @@ CVE-2024-27198, CVE-2022-0543, CVE-2011-2523, CVE-2014-3120.
 - **Still unknown.** Whether either observed deployment would have worked, and whether port 80
   really serves both the loader and the C2; detection on the day of capture; the contents of the
   dormancy pack; the function of the commands marked *name only*; the build environment behind the
-  TLS fingerprint. The Suricata rules are untested.
+  TLS fingerprint.
 - **Cross-checked.** CVE claims are verified against the literal identifier strings in the binary
   (e.g. `CVE-2026-109618_php2shell_oom`). The automated extraction pass under-extracted several
   capability modules; the manual review corrected this.
@@ -864,6 +866,7 @@ sensor records. The C2 (`87.232.225.129`) was unreachable by 2026-11-16.
   - Added: the C2 certificate pin, the ARM loader paths, staging files, a JA3 rule for port 80,
     and the MalwareBazaar sharing that explains VirusTotal's first-seen time.
   - Corrected: the lab run date (2026-11-17 per the lab logs).
+  - Validated: the Suricata rules (Suricata 7.0.3, replay of the published capture).
 - **Revision 3 (2026-12-05).**
   - Added: the intrusion timeline and the captured config, from the sensor records; YARA
     validation results.

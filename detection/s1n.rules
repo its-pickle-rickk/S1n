@@ -11,8 +11,10 @@
 # hostname, so its fingerprint differs in that case.
 #
 # The JA3 rules need ja3 fingerprinting enabled in suricata.yaml.
-# NOT TESTED: we have not run these rules through Suricata. Validate and tune before
-# production; sids are in a local range.
+# Tested 2026-12-05 with Suricata 7.0.3: the file loads without errors or warnings, and
+# replaying detection/s1n_clienthello.pcap fires sids 9100003, 9100004 and 9100002.
+# Sid 9100005 (port 80) loads but is not exercised, because we have no port-80 capture.
+# Tune before production; sids are in a local range.
 #
 # WITHDRAWN in revision 2: sid 9100001 matched content "s1n-e2e" on the wire. That
 # string is only a key-derivation constant inside the implant and is never sent,
