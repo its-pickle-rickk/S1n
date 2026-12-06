@@ -193,7 +193,7 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
     <p class="eyebrow">Post-exploitation framework &middot; Malware analysis</p>
     <h1>s1n<span class="slash">-</span>1.5</h1>
     <p class="lede">A modular Python post-exploitation framework: a remote-access agent, an exploit toolkit and a broad secret stealer behind one operator-driven control channel.</p>
-    <p class="byline"><a rel="me" href="https://infosec.exchange/@its_pickle_rickk">@its_pickle_rickk</a> &middot; Phoenix A honeypot project &middot; captured 2026-11-07 &middot; published 2026-12-05 &middot; revision 4 (2026-12-05)</p>
+    <p class="byline"><a rel="me" href="https://infosec.exchange/@its_pickle_rickk">@its_pickle_rickk</a> &middot; Phoenix A honeypot project &middot; captured 2026-11-07 &middot; published 2026-12-05 &middot; revision 5 (2026-12-05)</p>
     <div class="abstract prose">
       <p>s1n-1.5 is a Linux implant shipped as a single 9.1&nbsp;MB PyInstaller ELF. Its code references
       <strong>34 CVEs</strong>, from a 2011 backdoor to three disclosed in October 2026, the newest fixed upstream
@@ -234,7 +234,7 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
     <h2>What I saw</h2>
     <div class="prose">
       <p>On 2026-11-07 an operator at <code class="inl">87.232.225.129</code> worked on my Docker API decoy
-      for about seven hours. The same address served the implant and was named as its C2, so scanning, staging
+      for about ten hours. The same address served the implant and was named as its C2, so scanning, staging
       and control all ran from one host. The entries below describe the commands the operator sent.
       <span class="ev s">sensor</span></p>
     </div>
@@ -251,6 +251,8 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
           <tr><td class="m">11:53</td><td>Identity check and another check-in request</td></tr>
           <tr><td class="m">12:24</td><td>Hardware inventory: CPU count, memory, GPU</td></tr>
           <tr><td class="m">13:08</td><td><strong>Second deployment.</strong> Config written to <code class="inl">/tmp/.rr/agent.json</code>, a fresh copy fetched as <code class="inl">z1</code> with the build chosen by CPU architecture, and started with <code class="inl">AGENT_CONF</code> pointing at the config; repeated at 13:09</td></tr>
+          <tr><td class="m">13:42&ndash;13:45</td><td>The Docker API fingerprinted again: host info and version</td></tr>
+          <tr><td class="m">16:14</td><td>One more container created, this time from an image of the operator&rsquo;s own. Nothing further</td></tr>
         </tbody>
       </table>
     </div>
@@ -688,6 +690,7 @@ alert tcp any any -&gt; any <span class="nm">41443</span> (msg:<span class="st">
       <li>The musl build was offered by the loader but not saved.</li>
       <li>The build-environment lead from the TLS fingerprint is unconfirmed.</li>
     </ul>
+    <p class="note"><strong>Revision 5 (2026-12-06).</strong> Corrected the length of the intrusion. Earlier revisions ended the timeline at 13:09 and said &ldquo;about seven hours&rdquo;. The sensor recorded the same source fingerprinting the Docker API again at 13:42&ndash;13:45 and creating one last container from its own image at 16:14, so the activity spanned about ten hours.</p>
     <p class="note"><strong>Revision 4 (2026-12-05).</strong> Resolved the port question from the sensor
     records: the operator deployed twice, with port 41443 and then port 80. Added the C2 certificate pin, the
     extra loader paths and staging files, and a fingerprint rule for port 80. Recorded Suricata validation.</p>

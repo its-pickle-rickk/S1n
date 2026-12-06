@@ -1,7 +1,7 @@
 # s1n-1.5 — a modular Python post-exploitation framework
 
 *Phoenix A honeypot project — technical malware analysis*
-*Captured on my own sensor 2026-11-07. Published 2026-12-05. Revision 4 (2026-12-05); see [Revision history](#revision-history).*
+*Captured on my own sensor 2026-11-07. Published 2026-12-05. Revision 5 (2026-12-06); see [Revision history](#revision-history).*
 
 ---
 
@@ -75,7 +75,7 @@ strings, including the author's own comments, and not exercised by me).
 
 ## What I saw
 
-On 2026-11-07 an operator at `87.232.225.129` worked on my Docker API decoy for about seven hours.
+On 2026-11-07 an operator at `87.232.225.129` worked on my Docker API decoy for about ten hours.
 The same address served the implant and was named as its C2, so scanning, staging and control all
 ran from one host. *(sensor)*
 
@@ -90,6 +90,8 @@ ran from one host. *(sensor)*
 | 11:53 | Identity check and another check-in request |
 | 12:24 | Hardware inventory: CPU count, memory, GPU |
 | 13:08 | **Second deployment.** Config written to `/tmp/.rr/agent.json`, a fresh copy fetched as `z1` with the build chosen by CPU architecture, and started with `AGENT_CONF` pointing at the config; repeated at 13:09 |
+| 13:42–13:45 | The Docker API fingerprinted again: host info and version |
+| 16:14 | One more container created, this time from an image of the operator's own. Nothing further |
 
 The entries describe the commands the operator sent to the decoy.
 
@@ -693,7 +695,7 @@ CVE-2021-44228, CVE-2022-22965, CVE-2017-5638, CVE-2019-11043, CVE-2023-46604, C
 CVE-2024-27198, CVE-2022-0543, CVE-2011-2523, CVE-2014-3120.
 
 **C2 / delivery infrastructure:** `87.232.225.129` *(sensor)*
-- Source address of the whole intrusion (Docker API on 2026-11-07, 06:04–13:09 UTC)
+- Source address of the whole intrusion (Docker API on 2026-11-07, 06:04–16:14 UTC)
 - Loader on `:80`: `/agent.bin` (glibc x86-64, fetched), `/agent.bin.alpine` (musl, offered),
   `/agent.bin.arm64` and `/agent.bin.armv7` (named in the deployment script), and a check-in path
   `/p?h=<hostname>`
@@ -844,7 +846,7 @@ s1n-1.5 is a **broad, maintained, operator-driven** post-exploitation toolkit.
   victim host makes no balance lookups, shows attention to staying quiet.
 - **The sins are branding.** Five aliases and two empty names.
 - **The intrusion matched the tool.** On my sensor the operator hunted wallets first, sized the
-  hardware, and only then installed the implant, by hand, over seven hours.
+  hardware, and only then installed the implant, by hand, over about ten hours.
 
 The Python/PyInstaller form is unusual for this capability level. The operator serves both a glibc build (needs ≥2.35) and an
 **`agent.bin.alpine` musl build**. The musl build was offered by the loader but I did not save it;
@@ -859,6 +861,11 @@ sensor records. The C2 (`87.232.225.129`) was unreachable by 2026-11-16.
 ---
 
 ## Revision history
+
+- **Revision 5 (2026-12-06).** Corrected the length of the intrusion. Earlier revisions ended the
+  timeline at 13:09 and said "about seven hours". The sensor recorded the same source fingerprinting
+  the Docker API again at 13:42–13:45 and creating one last container from its own image at 16:14,
+  so the activity spanned about ten hours.
 
 - **Revision 4 (2026-12-05).**
   - Resolved the port question from the sensor records: the operator deployed twice, first with a
