@@ -1,7 +1,7 @@
 # s1n-1.5 — a modular Python post-exploitation framework
 
 *Phoenix A honeypot project — technical malware analysis*
-*Captured on my own sensor 2026-11-07. Published 2026-12-05. Revision 5 (2026-12-06); see [Revision history](#revision-history).*
+*Captured on my own sensor 2026-11-07. Published 2026-12-05. Revision 6 (2026-12-09); see [Revision history](#revision-history).*
 
 ---
 
@@ -66,7 +66,7 @@ strings, including the author's own comments, and not exercised by me).
   **pure-Python secp256k1/Keccak-256/RIPEMD-160/BIP32** for offline key-to-address derivation.
   Includes **Android/Termux** targeting. *(code)*
 - **Credential spray.** POP3/IMAP/SMTP/HTTP-POST, deliberately slow, with lockout detection. *(code)*
-- **Pinned-TLS C2 with alternatives.** Pinned TLS on :41443 is what I saw and tested; HTTPS,
+- **Pinned-TLS C2 with alternatives.** Pinned TLS is what I saw (on :41443, then :80) and tested (on :41443); HTTPS,
   DNS, DoH and peer-relay transports and an optional end-to-end layer exist in code. *(sensor, lab, code)*
 - **Dormancy and self-removal.** `ghost` commands park and wake an implant; a deadman switch
   removes it after a time limit or a long loss of contact. *(code)*
@@ -106,7 +106,7 @@ to end.
 - *First (11:27).* The binary was given nothing but an endpoint argument,
   `87.232.225.129:41443`, with no config file. In my lab the same binary exits at once when it has
   no config file, even with an endpoint argument (§3.5), which may be why the operator came back.
-- *Second (13:08).* A config file was written first. It held an agent ID, the operator's
+- *Second (13:08).* A config file was written first. It held an agent ID, a
   pre-shared key, a certificate pin (§7), `sleep` of 10 and an endpoint of `87.232.225.129:80` —
   the loader's own port. It set no `name`, so the default persistence name (§6) would have applied.
   The deployment script picks a build by CPU architecture, naming `agent.bin.arm64` and
@@ -117,7 +117,7 @@ The config uses the key names `agent_id` and `endpoint`. The code accepts these 
 
 Both endpoints are a bare `host:port`, which the code treats as pinned TLS (§3.1). The port-80
 listener would therefore have to answer both plain HTTP (the loader) and TLS. I did not test
-that: I made no contact with the C2. I do not publish the pre-shared key.
+that: my protocol testing ran only against my own listener in the lab.
 
 ---
 
@@ -201,8 +201,9 @@ recovered a handler for them but no docstring or status text, so treat them as u
 - **Troll:** `troll` (desktop notification + text-to-speech: "pwned by s1ngularity")
 - **Name only:** `clipper`, `clip`, `memscrape`/`mem`, `ocr`, `shadow`, `watch`, `hijack` — each
   has its own handler, none has a recovered description
-- **No handler found in this build:** `plague`, `silent`, `silenttcp` (the last appears only as an
-  entry in the remote exploit chain)
+- **Reachable, purpose not determined:** `silent`, `silenttcp` (both names map to one handler,
+  which also sits in the remote exploit chain)
+- **No handler found in this build:** `plague`, and the two sin names `acedia` and `ira` (below)
 
 ### The deadly sins
 
@@ -446,10 +447,12 @@ the polkit race. The others check for the condition and leave exploitation to a 
 
 **Handlers with no CVE string:** an unauthenticated Docker API handler (Exploit; the same kind of
 exposure this sample arrived through), a Bluetooth proximity probe (Probe; the author's own string
-says it is "not RCE"), a neighbour-table MAC lookup (recon), a lighttpd banner check, a probe of
-port 62078 (Apple's lockdownd, the iOS pairing/sync service), and `silenttcp`, whose purpose I
-could not determine. I have no evidence about what, if anything, the last three are meant to
-exploit.
+says it is "not RCE"), a neighbour-table MAC lookup (recon), a lighttpd banner check, a handler named
+`lockdown`, and `silenttcp`. All three are reachable from the dispatch table, and the purpose of
+`silenttcp` is not determined. My earlier analysis tied `lockdown` to port 62078 (Apple's lockdownd,
+the iOS pairing/sync service); I could not re-confirm the port number in the material I kept, so
+that link rests on the handler name. I have no evidence about what, if anything, these three are
+meant to exploit.
 
 ### 4.3 How the handlers are driven
 
@@ -700,7 +703,7 @@ CVE-2024-27198, CVE-2022-0543, CVE-2011-2523, CVE-2014-3120.
   `/agent.bin.arm64` and `/agent.bin.armv7` (named in the deployment script), and a check-in path
   `/p?h=<hostname>`
 - C2 endpoints given to the implant: `:41443` (first deployment, launch argument) and `:80`
-  (second deployment, config file). I made no live contact with either.
+  (second deployment, config file), as recorded on the sensor on 2026-11-07.
 - C2 certificate pin, from the operator's config (SHA-256 of the certificate; I never saw the
   certificate itself): `59a7c319eab6de76bbf1607f5fa0109173b7eeff780ef7337cec74cdaf3e4d31`
 - Staging on the victim: `/tmp/z`; `/tmp/.rr/` holding `agent.json`, `z1` and `log`; process
@@ -774,17 +777,20 @@ CVE-2024-27198, CVE-2022-0543, CVE-2011-2523, CVE-2014-3120.
   six modules' extracted string constants were reviewed, surfacing the complete CVE list (the automated
   pass had missed several), the shinject/rop injection primitives, the credential spray module, full
   wallet-extension IDs, and all API-key regex patterns. Spot-checked by hand against the bytecode.
-  (4) **TLS fingerprint capture** (dated 2026-12-05 in my notes; I could not match that date to the
-  lab logs, though the published PCAP itself checks out): lab detonation of the real sample on an isolated
-  Ubuntu 24.04 (noble) VM against a TLS sink with tcpdump, capturing the ClientHello for JA3/JA4
-  extraction. The PCAP is published for
-  independent verification.
-- **No live C2 contact.** The C2 address `87.232.225.129` comes from the sensor records: it is
+  (4) **TLS fingerprint capture** (2026-12-05, 19:03 UTC): the glibc x86-64 build ran in the isolated lab on an
+  Ubuntu 24.04 (noble) victim VM against a local TLS listener on :41443, recorded with tcpdump on
+  the lab gateway, to capture the ClientHello for JA3/JA4 extraction. The published PCAP is the
+  first four packets of that capture, with MAC addresses and timestamps zeroed; its ClientHello is
+  byte-identical to the original's.
+- **Protocol tested in the lab only.** Everything here about the protocol comes from running the
+  sample against my own listener. The C2 address `87.232.225.129` comes from the sensor records: it is
   the source of the intrusion, the loader, and the endpoint in the captured config. The host was down by
   2026-11-16.
 - **Decompilation was partial.** The Python decompiler (pycdc) produced stubs for most modules (CPython
-  3.11 bytecode); the behavioral detail here comes from the complete **bytecode disassembly** and
-  **extracted string constants**, not clean source. The strings were the richest signal — module docstrings,
+  3.11 bytecode); the behavioral detail here comes from the **bytecode disassembly** and
+  **extracted string constants**, not clean source. For the `exploits` module I worked from its
+  strings and the agent's dispatch table only, so handler levels there are the author's wording, not
+  behaviour I traced. The strings were the richest signal — module docstrings,
   function descriptions, error messages, and literal CVE identifiers are all embedded in them.
 - **Revision 2 review** (2026-12-05): the published report was re-checked claim by claim against
   the extracted bytecode, the lab captures and public CVE records. That pass produced the sin
@@ -855,13 +861,23 @@ only the glibc build (`42a822db…`) is in hand.
 Against my [Heyiwei/LTM2](https://github.com/its-pickle-rickk/Heyiwei) work: s1n is the **broader
 specimen** — Heyiwei is a 4-service RAT (shell/exec/push/pull) with no exploit chain, no stealer and
 no credential spray. Heyiwei remains the **deeper protocol analysis** (I broke a bespoke encrypted
-protocol live); for s1n I validated the protocol in the lab and recovered the C2 address from the
+protocol in the lab); for s1n I validated the protocol in the lab and recovered the C2 address from the
 sensor records. The C2 (`87.232.225.129`) was unreachable by 2026-11-16.
 
 ---
 
 ## Revision history
 
+- **Revision 6 (2026-12-09).**
+  - Corrected: `silent` and `silenttcp` were listed as having no handler. Both map to one handler
+    that is reachable; its purpose is not determined. The three commands with no handler are
+    `plague`, `acedia` and `ira`.
+  - Corrected: the Heyiwei protocol work was done in the lab, not "live".
+  - Narrowed: the port 62078 link for the `lockdown` handler was not re-confirmed, and the
+    `exploits` module was read from strings and the dispatch table, not a full disassembly.
+  - Confirmed: the TLS fingerprint capture date and method, against the original capture file.
+  - Key findings now name both ports the operator used.
+  - Reworded: the limits of the protocol testing, which ran only against my own listener in the lab.
 - **Revision 5 (2026-12-06).** Corrected the length of the intrusion. Earlier revisions ended the
   timeline at 13:09 and said "about seven hours". The sensor recorded the same source fingerprinting
   the Docker API again at 13:42–13:45 and creating one last container from its own image at 16:14,

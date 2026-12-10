@@ -193,7 +193,7 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
     <p class="eyebrow">Post-exploitation framework &middot; Malware analysis</p>
     <h1>s1n<span class="slash">-</span>1.5</h1>
     <p class="lede">A modular Python post-exploitation framework: a remote-access agent, an exploit toolkit and a broad secret stealer behind one operator-driven control channel.</p>
-    <p class="byline"><a rel="me" href="https://infosec.exchange/@its_pickle_rickk">@its_pickle_rickk</a> &middot; Phoenix A honeypot project &middot; captured 2026-11-07 &middot; published 2026-12-05 &middot; revision 5 (2026-12-05)</p>
+    <p class="byline"><a rel="me" href="https://infosec.exchange/@its_pickle_rickk">@its_pickle_rickk</a> &middot; Phoenix A honeypot project &middot; captured 2026-11-07 &middot; published 2026-12-05 &middot; revision 6 (2026-12-09)</p>
     <div class="abstract prose">
       <p>s1n-1.5 is a Linux implant shipped as a single 9.1&nbsp;MB PyInstaller ELF. Its code references
       <strong>34 CVEs</strong>, from a 2011 backdoor to three disclosed in October 2026, the newest fixed upstream
@@ -267,7 +267,7 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
       supplied a config holding a pre-shared key, a certificate pin, a 10-second sleep and an endpoint of
       <code class="inl">87.232.225.129:80</code>, the loader&rsquo;s own port. The code treats a bare
       <code class="inl">host:port</code> as pinned TLS, so that listener would have to answer both plain HTTP
-      and TLS on port 80. I did not test that: I made no contact with the C2, and it was unreachable by
+      and TLS on port 80. I did not test that: my protocol testing ran only against my own listener, and the C2 was unreachable by
       2026-11-16.</p>
     </div>
     <div class="call ok">
@@ -404,8 +404,9 @@ section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
     <div class="prose">
       <p>The module also has handlers that carry no CVE string: an unauthenticated Docker API handler (the same
       kind of exposure this sample arrived through), a Bluetooth proximity probe, a neighbour-table lookup,
-      a lighttpd banner check, a probe of Apple&rsquo;s lockdownd port (62078), and one named
-      <code class="inl">silenttcp</code> whose purpose I could not determine.</p>
+      a lighttpd banner check, one named <code class="inl">lockdown</code> (earlier analysis tied it to Apple&rsquo;s
+      lockdownd port, 62078; I could not re-confirm the port number), and one named
+      <code class="inl">silenttcp</code>, which is reachable but whose purpose is not determined.</p>
     </div>
   </section>
 
@@ -641,7 +642,7 @@ alert tcp any any -&gt; any <span class="nm">41443</span> (msg:<span class="st">
       <dt>C2 / delivery</dt>
       <dd>87.232.225.129 &mdash; source of the intrusion, loader and C2</dd>
       <dd class="sub">Loader on :80: <code class="inl">/agent.bin</code> (fetched), <code class="inl">/agent.bin.alpine</code> (offered), <code class="inl">/agent.bin.arm64</code> and <code class="inl">/agent.bin.armv7</code> (named in the deployment script), check-in path <code class="inl">/p?h=&lt;hostname&gt;</code></dd>
-      <dd class="sub">C2 endpoints given to the implant: <code class="inl">:41443</code> (first deployment) and <code class="inl">:80</code> (second). I made no live contact with either.</dd>
+      <dd class="sub">C2 endpoints given to the implant: <code class="inl">:41443</code> (first deployment) and <code class="inl">:80</code> (second), as recorded on the sensor on 2026-11-07.</dd>
       <dt>C2 certificate pin (SHA-256 of the certificate)</dt>
       <dd><span class="hash">59a7c319eab6de76bbf1607f5fa0109173b7eeff780ef7337cec74cdaf3e4d31 <button class="cp" data-copy="pin">copy</button></span></dd>
       <dd class="sub">From the operator&rsquo;s config. I never saw the certificate itself.</dd>
@@ -684,12 +685,13 @@ alert tcp any any -&gt; any <span class="nm">41443</span> (msg:<span class="st">
     <ul class="list">
       <li>Whether either deployment would have worked, and whether port 80 really serves both the loader and the C2. I tested the protocol only against my own listener.</li>
       <li>Detection on the day of capture. The only VirusTotal reading I recorded is 24 of 74 on 2026-11-29; an earlier figure of &ldquo;about 2 of 75&rdquo; had no recorded source and is withdrawn.</li>
-      <li>I never contacted the live C2. Everything about the protocol comes from running the sample against my own listener.</li>
-      <li>Exploit levels come from the author&rsquo;s strings. No exploit handler was run.</li>
+      <li>Everything about the protocol comes from running the sample against my own listener in the lab.</li>
+      <li>Exploit levels come from the author&rsquo;s strings. No exploit handler was run, and the exploits module was read from its strings and the dispatch table only.</li>
       <li>Several commands have a handler but no recovered description, and three have no handler at all.</li>
       <li>The musl build was offered by the loader but not saved.</li>
       <li>The build-environment lead from the TLS fingerprint is unconfirmed.</li>
     </ul>
+    <p class="note"><strong>Revision 6 (2026-12-09).</strong> Corrected the command list: <code class="inl">silent</code> and <code class="inl">silenttcp</code> map to one reachable handler whose purpose is not determined, and the three commands with no handler are <code class="inl">plague</code>, <code class="inl">acedia</code> and <code class="inl">ira</code>. The port 62078 link for the <code class="inl">lockdown</code> handler was not re-confirmed. Confirmed the date and method of the TLS fingerprint capture.</p>
     <p class="note"><strong>Revision 5 (2026-12-06).</strong> Corrected the length of the intrusion. Earlier revisions ended the timeline at 13:09 and said &ldquo;about seven hours&rdquo;. The sensor recorded the same source fingerprinting the Docker API again at 13:42&ndash;13:45 and creating one last container from its own image at 16:14, so the activity spanned about ten hours.</p>
     <p class="note"><strong>Revision 4 (2026-12-05).</strong> Resolved the port question from the sensor
     records: the operator deployed twice, with port 41443 and then port 80. Added the C2 certificate pin, the

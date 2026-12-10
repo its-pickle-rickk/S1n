@@ -15,7 +15,7 @@
 
   <!-- description, two lines -->
   <text x="80" y="398" fill="#9c9c9c" font-size="25">A remote-access agent, exploit toolkit and secret stealer, captured during</text>
-  <text x="80" y="432" fill="#9c9c9c" font-size="25">a seven-hour hands-on intrusion on a Docker API honeypot.</text>
+  <text x="80" y="432" fill="#9c9c9c" font-size="25">a ten-hour hands-on intrusion on a Docker API honeypot.</text>
 
   <!-- fact chips -->
   <g font-size="22" font-weight="600">
